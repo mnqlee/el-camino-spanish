@@ -4547,8 +4547,26 @@ async function mamaClip(k) {
   } catch (e) {}
   return null;
 }
+// Remembers the last phrases the app said on this device, so Mamá can record exactly those.
+// Kept on this device only (no database writes on every sentence).
+const RECENT_KEY = "camino3-recent-spoken";
+const RECENT_MAX = 40;
+function rememberSpoken(text) {
+  try {
+    const t = String(text).replace(/\s+/g, " ").trim();
+    if (!t || t.length > 90 || !/[a-záéíóúñü]/i.test(t)) return;
+    const k = voiceKey(t);
+    const list = recentSpoken().filter((x) => voiceKey(x) !== k);
+    list.unshift(t);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  } catch (e) {}
+}
+function recentSpoken() {
+  try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch (e) { return []; }
+}
 function speak(text, rate = 0.88) {
   if (!text) return;
+  rememberSpoken(text);
   const seq = ++speakSeq;
   stopAudio();
   const fallback = () => { if (seq === speakSeq) speakDevice(text, rate); };
@@ -5502,7 +5520,9 @@ function ParentHub({ names, progressMap, placements, onExit, onReview, onStudio,
 function studioGroups() {
   const k5 = [];
   Object.keys(THEMES).forEach((k) => vocabPool(k, "k5").forEach((w) => { if (w.k5 && k5.length < 40) k5.push(w.es); }));
+  const recent = recentSpoken();
   return [
+    ...(recent.length ? [{ title: "Se escuchó hace poco", note: "The last things the app said on this device, newest first. Play a lesson with the kids, then come back here to record exactly what they heard.", items: recent }] : []),
     { title: "Misiones del día", items: [...new Set(MISSION_BANK.filter((m) => !m.es.includes("{")).map((m) => m.es))].slice(0, 30) },
     { title: "Palabras de Liam", items: [...new Set(k5)] },
     { title: "Frases de la cena", items: DINNER_PHRASES.map((d) => d[0]) },
@@ -5566,6 +5586,7 @@ function VoiceStudio({ onExit }) {
         {active && rec.state === "recording" ? <button onClick={stopRec} data-testid="studio-stop" style={{ border: 0, background: RED, color: "#fff", borderRadius: 10, padding: "6px 12px", fontWeight: 700 }}>Parar</button>
           : active && rec.state === "review" ? (<>
             <button onClick={() => { const a = audioEl(); a.src = rec.data; a.play().catch(() => {}); }} style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 10, padding: "6px 10px", fontWeight: 700 }}>Escuchar</button>
+            <button onClick={() => startRec(es)} data-testid="studio-redo" aria-label={"Record again " + es} style={{ border: `2px solid ${RED}`, background: "#fff", color: RED, borderRadius: 10, padding: "6px 10px", fontWeight: 700, display: "inline-flex", gap: 4, alignItems: "center" }}><MicIcon size={13} /> Otra vez</button>
             <button onClick={save} data-testid="studio-save" style={{ border: 0, background: "#2E9E5B", color: "#fff", borderRadius: 10, padding: "6px 12px", fontWeight: 700 }}>Guardar</button>
           </>) : (<>
             {has && <button onClick={() => speak(es)} aria-label={"Play " + es} style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 10, padding: "6px 8px" }}><SpeakerIcon size={14} /></button>}
@@ -5591,8 +5612,9 @@ function VoiceStudio({ onExit }) {
         {custom.trim() && row(custom.trim())}
       </div>
       {studioGroups().map((g) => (
-        <div key={g.title} style={{ ...card, marginBottom: 12 }}>
+        <div key={g.title} data-group={g.title} style={{ ...card, marginBottom: 12 }}>
           <div style={monoLbl("#A8435C")}>{g.title.toUpperCase()}</div>
+          {g.note && <p style={{ color: MUTED, fontSize: 13, margin: "2px 0 6px" }} data-testid="studio-recent-note">{g.note}</p>}
           {g.items.map(row)}
         </div>
       ))}
