@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 
 /* ============================================================
-   EL CAMINO v13: natural voices, pronunciation coach, stories, parents' corner.
+   EL CAMINO v14: 5-month course, daily Hoy list, more stories, undo.
+   v13: natural voices, pronunciation coach, stories, parents' corner.
    v12: a world per person (piano journals, Estadio Liam),
    player picker, sounds, weekly stamps. v11: AI tutor (personal sessions + Conversa voice
    partner + Mamá review loop), placement test, personal plans,
@@ -104,6 +105,8 @@ const IRR = {
   dormir: { pres: ["duermo", "duermes", "duerme", "dormimos", "duermen"], pret: ["dormí", "dormiste", "durmió", "dormimos", "durmieron"] },
   pensar: { pres: ["pienso", "piensas", "piensa", "pensamos", "piensan"] },
   empezar: { pres: ["empiezo", "empiezas", "empieza", "empezamos", "empiezan"], pret: ["empecé", "empezaste", "empezó", "empezamos", "empezaron"] },
+  tocar: { pret: ["toqué", "tocaste", "tocó", "tocamos", "tocaron"] },
+  practicar: { pret: ["practiqué", "practicaste", "practicó", "practicamos", "practicaron"] },
 };
 function conj(inf, tense, p) {
   const irr = IRR[inf] || {};
@@ -152,6 +155,14 @@ const VERBS = {
   dormir: { en: ["sleep", "sleeps", "slept"], obj: ["ocho horas", "eight hours"] },
   viajar: { en: ["travel", "travels", "traveled"], obj: ["a México", "to Mexico"] },
   visitar: { en: ["visit", "visits", "visited"], obj: ["a la abuela", "grandma"] },
+  cantar: { en: ["sing", "sings", "sang"], obj: ["una canción", "a song"] },
+  bailar: { en: ["dance", "dances", "danced"], obj: ["ballet", "ballet"] },
+  tocar: { en: ["play", "plays", "played"], obj: ["el piano", "the piano"] },
+  dibujar: { en: ["draw", "draws", "drew"], obj: ["un perro", "a dog"] },
+  nadar: { en: ["swim", "swims", "swam"], obj: ["en el río", "in the river"] },
+  practicar: { en: ["practice", "practices", "practiced"], obj: ["todos los días", "every day"] },
+  limpiar: { en: ["clean", "cleans", "cleaned"], obj: ["la cocina", "the kitchen"] },
+  lavar: { en: ["wash", "washes", "washed"], obj: ["los platos", "the dishes"] },
 };
 const SUBJ = [
   { es: ["Yo"], en: ["I"], p: 0 },
@@ -186,11 +197,18 @@ const THEMES = {
   calendar: [W("uno", "one (1)", "", 1), W("dos", "two (2)", "", 1), W("tres", "three (3)", "", 1), W("cinco", "five (5)", "", 1), W("diez", "ten (10)", "", 1), W("veinte", "twenty (20)"), W("cincuenta", "fifty (50)"), W("cien", "one hundred (100)"), W("el lunes", "Monday", "", 1), W("el viernes", "Friday", "", 1), W("el domingo", "Sunday", "", 1), W("la semana", "the week", "", 1), W("hoy", "today", "", 1), W("mañana", "tomorrow", "", 1), W("ayer", "yesterday", "", 1), W("ahora", "now", "", 1)],
   weather: [W("hace sol", "it's sunny", "☀️", 1), W("hace frío", "it's cold", "🥶", 1), W("hace calor", "it's hot", "🥵", 1), W("llueve", "it's raining", "🌧", 1), W("nieva", "it's snowing", "❄️", 1), W("está nublado", "it's cloudy", "☁️", 1), W("el tiempo", "the weather"), W("la hora", "the time / hour", "🕐", 1), W("la mañana", "the morning", "🌅", 1), W("la tarde", "the afternoon", "", 1), W("la noche", "the night", "🌙", 1), W("temprano", "early"), W("tarde", "late"), W("y media", "half past (:30)")],
   routine: [W("me levanto", "I get up", "⏰", 1), W("me ducho", "I shower", "🚿", 1), W("me visto", "I get dressed", "👕", 1), W("me cepillo los dientes", "I brush my teeth", "🪥", 1), W("me acuesto", "I go to bed", "🛏", 1), W("me despierto", "I wake up", "", 1), W("me lavo las manos", "I wash my hands", "🧼", 1), W("la rutina", "the routine"), W("la ropa", "the clothes", "👕", 1), W("los zapatos", "the shoes", "👟", 1), W("la camisa", "the shirt", "", 1), W("los pantalones", "the pants", "👖", 1)],
-  travel: [W("el viaje", "the trip", "🧳"), W("el dinero", "the money", "💵", 1), W("el precio", "the price", "🏷"), W("barato", "cheap"), W("caro", "expensive"), W("la cuenta", "the bill / check"), W("el menú", "the menu", "📋", 1), W("la mesa para dos", "a table for two"), W("quisiera", "I would like"), W("¿cuánto cuesta?", "how much does it cost?", "", 1), W("el boleto", "the ticket", "🎫"), W("la maleta", "the suitcase", "🧳", 1), W("el hotel", "the hotel", "🏨", 1), W("el pasaporte", "the passport", "🛂")],
+  celebrations: [W("la fiesta", "the party", "🎉", 1), W("el cumpleaños", "the birthday", "🎂", 1), W("el pastel", "the cake", "🍰", 1), W("el regalo", "the gift", "🎁", 1), W("las velas", "the candles", "🕯️", 1), W("los globos", "the balloons", "🎈", 1), W("la piñata", "the piñata", "🪅", 1), W("los dulces", "the candy", "🍬", 1), W("la Navidad", "Christmas", "🎄", 1), W("el Año Nuevo", "New Year", "🎆", 1), W("la sorpresa", "the surprise", "🎉", 1), W("feliz cumpleaños", "happy birthday", "🎂", 1), W("celebrar", "to celebrate"), W("invitar", "to invite"), W("los invitados", "the guests"), W("divertido", "fun", "😄", 1)],
+  chores: [W("limpiar", "to clean", "🧽", 1), W("lavar los platos", "to wash the dishes", "🍽️", 1), W("barrer", "to sweep", "🧹", 1), W("hacer la cama", "to make the bed", "🛏️", 1), W("sacar la basura", "to take out the trash", "🗑️", 1), W("poner la mesa", "to set the table", "🍴", 1), W("doblar la ropa", "to fold the clothes", "👕", 1), W("regar las plantas", "to water the plants", "🪴", 1), W("ordenar el cuarto", "to tidy the room", "🧸", 1), W("el jabón", "the soap", "🧼", 1), W("sucio", "dirty", "", 1), W("limpio", "clean", "✨", 1), W("ayudar", "to help", "🤝", 1), W("ahora mismo", "right now"), W("todavía", "still"), W("ya", "already")],
+  hobbies: [W("el piano", "the piano", "🎹", 1), W("el ballet", "ballet", "🩰", 1), W("el béisbol", "baseball", "⚾", 1), W("el fútbol", "soccer", "⚽", 1), W("el teatro", "the theater", "🎭", 1), W("la guitarra", "the guitar", "🎸", 1), W("cantar", "to sing", "🎤", 1), W("bailar", "to dance", "💃", 1), W("dibujar", "to draw", "🖍️", 1), W("nadar", "to swim", "🏊", 1), W("la canción", "the song", "🎶", 1), W("el equipo", "the team", "", 1), W("el partido", "the game / match"), W("el concierto", "the concert"), W("practicar", "to practice"), W("me encanta", "I love it", "😍", 1)],
+  body: [W("la cabeza", "the head", "🙂", 1), W("el brazo", "the arm", "💪", 1), W("la mano", "the hand", "✋", 1), W("el pie", "the foot", "🦶", 1), W("la pierna", "the leg", "🦵", 1), W("el estómago", "the stomach", "", 1), W("los ojos", "the eyes", "👀", 1), W("la boca", "the mouth", "👄", 1), W("la nariz", "the nose", "👃", 1), W("las orejas", "the ears", "👂", 1), W("el diente", "the tooth", "🦷", 1), W("el dedo", "the finger", "☝️", 1), W("me duele", "it hurts me", "🤕", 1), W("el doctor", "the doctor", "🩺", 1), W("la medicina", "the medicine", "💊"), W("la fiebre", "the fever", "🤒")],
+  animals: [W("el caballo", "the horse", "🐴", 1), W("la vaca", "the cow", "🐮", 1), W("el pájaro", "the bird", "🐦", 1), W("el pez", "the fish (alive)", "🐠", 1), W("el león", "the lion", "🦁", 1), W("el elefante", "the elephant", "🐘", 1), W("el mono", "the monkey", "🐒", 1), W("la tortuga", "the turtle", "🐢", 1), W("el conejo", "the rabbit", "🐰", 1), W("el oso", "the bear", "🐻", 1), W("la jirafa", "the giraffe", "🦒", 1), W("el árbol", "the tree", "🌳", 1), W("la flor", "the flower", "🌸", 1), W("el animal", "the animal", "", 1), W("el río", "the river"), W("la montaña", "the mountain", "⛰️")],
+  kitchen: [W("la cuchara", "the spoon", "🥄", 1), W("el tenedor", "the fork", "🍴", 1), W("el plato", "the plate", "🍽️", 1), W("el vaso", "the glass (cup)", "🥛", 1), W("la taza", "the mug", "☕", 1), W("la olla", "the pot", "🍲", 1), W("la sal", "the salt", "🧂", 1), W("el azúcar", "the sugar", "", 1), W("la galleta", "the cookie", "🍪", 1), W("mezclar", "to mix", "🥣", 1), W("la receta", "the recipe"), W("el horno", "the oven"), W("la estufa", "the stove"), W("el refrigerador", "the fridge"), W("la servilleta", "the napkin"), W("cortar", "to cut")],
+  clothes: [W("la camiseta", "the T-shirt", "👕", 1), W("el vestido", "the dress", "👗", 1), W("la falda", "the skirt", "", 1), W("la chamarra", "the jacket", "🧥", 1), W("el suéter", "the sweater", "", 1), W("el sombrero", "the hat", "👒", 1), W("la gorra", "the cap", "🧢", 1), W("los calcetines", "the socks", "🧦", 1), W("las botas", "the boots", "👢", 1), W("la talla", "the size"), W("el probador", "the fitting room"), W("me queda bien", "it fits me well"), W("me queda grande", "it's too big on me"), W("azul", "blue", "🔵", 1), W("verde", "green", "🟢", 1), W("amarillo", "yellow", "🟡", 1)],
+  travel: [W("el viaje", "the trip", "🧳"), W("el dinero", "the money", "💵", 1), W("el precio", "the price", "🏷"), W("barato", "cheap"), W("caro", "expensive"), W("la cuenta", "the bill / check"), W("el menú", "the menu", "📋", 1), W("la mesa para dos", "a table for two"), W("quisiera", "I would like"), W("¿cuánto cuesta?", "how much does it cost?", "", 1)],
 };
 
 // ============================================================
-// CURRICULUM, 3 months × 6 topics × 5 days = 90 days
+// CURRICULUM, 5 months, 25 topics × 5 days = 125 lessons (6 a week, Sundays light)
 // Per topic: rule, kid line, dialogue (+2 comprehension qs),
 // 2 sentence ladders, 3 tile builds, hand items, phrases, speaks
 // ============================================================
@@ -809,34 +827,315 @@ const MONTHS = [
     speaks: [ SPK("When I was young, I lived in the United States and I played sports.", "Cuando era joven, vivía en Estados Unidos y practicaba deportes."), SPK("When I was young, I lived in the US. One day, I went to Japan.", "Cuando era joven, vivía en Estados Unidos. Un día, fui a Japón.", "Background + event = a real story. Tell yours at dinner.") ],
   },
   {
+    title: "Preterite vs imperfect: la fiesta",
+    theme: "celebrations",
+    gram: { tense: "pret", verbs: ["jugar", "comer", "dar", "hacer", "tener", "ver", "cantar", "bailar"] },
+    rule: { title: "The scene and the action", points: [
+      "Imperfect paints the scene: Era sábado. Hacía sol. Había muchos niños.",
+      "Preterite tells what happened: Llegaron los invitados. Rompimos la piñata. Comimos pastel.",
+      "Inside one sentence: Estábamos en la fiesta cuando llegó la abuela. (scene + action)",
+      "Ask yourself: is it the background (imperfect) or one thing that happened (preterite)?" ] },
+    kid: "Party time 🎉: AYER FUE MI CUMPLEAÑOS. Comimos pastel y rompimos la piñata.",
+    dialogue: { title: "El cumpleaños (The birthday)", ctx: "The day after a birthday party.",
+      roles: ["Amiga", "Tú"],
+      lines: [
+        D(0, "¿Qué tal la fiesta de ayer?", "How was the party yesterday?"),
+        D(1, "¡Muy divertida! Había muchos niños.", "Really fun! There were lots of kids."),
+        D(0, "¿Qué hicieron?", "What did you do?"),
+        D(1, "Jugamos, cantamos y rompimos la piñata.", "We played, we sang and we broke the piñata."),
+        D(0, "¿Y el pastel?", "And the cake?"),
+        D(1, "Era de chocolate. ¡Comí dos pedazos!", "It was chocolate. I ate two pieces!"),
+      ],
+      qs: [
+        MC("How was the party?", ["Boring", "Really fun", "Too long"], 1),
+        MC("What kind of cake was it?", ["Vanilla", "Strawberry", "Chocolate"], 2),
+      ] },
+    ladders: [
+      [ L("It was Saturday", "Era sábado"), L("It was Saturday and it was sunny", "Era sábado y hacía sol"), L("It was Saturday, it was sunny and the guests arrived", "Era sábado, hacía sol y llegaron los invitados") ],
+      [ L("We broke the piñata", "Rompimos la piñata"), L("We were singing when we broke the piñata", "Estábamos cantando cuando rompimos la piñata"), L("We were singing when we broke the piñata, and everyone laughed", "Estábamos cantando cuando rompimos la piñata, y todos se rieron") ],
+    ],
+    builds: [ B("Ayer fue mi cumpleaños", "Yesterday was my birthday"), B("Había muchos niños en la fiesta", "There were many kids at the party"), B("Comimos pastel de chocolate", "We ate chocolate cake") ],
+    items: [
+      MC("'It was sunny' (the scene) →", ["Hacía sol", "Hizo sol"], 0, "Background = imperfect."),
+      MC("'The guests arrived at 4' (one event) →", ["Los invitados llegaban a las cuatro", "Los invitados llegaron a las cuatro"], 1),
+      FILL("Ayer ___ mi cumpleaños. (ser, one day)", ["fue"], "Ayer fue mi cumpleaños", ["fue", "era", "es"]),
+      FILL("En la fiesta ___ muchos niños. (there were, the scene)", ["había"], "En la fiesta había muchos niños", ["había", "hubo", "hay"]),
+      MC("We were playing WHEN grandma arrived →", ["Jugábamos cuando llegó la abuela", "Jugamos cuando llegaba la abuela"], 0),
+      MC("'¡Feliz cumpleaños!' means:", ["Merry Christmas!", "Happy birthday!", "Happy New Year!"], 1),
+    ],
+    phr: [ PHR("Rompimos la piñata y comimos dulces", "We broke the piñata and ate candy", "piñata"), PHR("Había globos de muchos colores", "There were balloons of many colors", "globos"), PHR("Mi abuela me dio un regalo", "My grandma gave me a gift", "regalo") ],
+    speaks: [ SPK("Yesterday there was a party. There were many kids.", "Ayer hubo una fiesta. Había muchos niños."), SPK("We sang, we ate cake and we broke the piñata.", "Cantamos, comimos pastel y rompimos la piñata.", "Tell Mamá about the last party you went to.") ],
+  },
+  {
+    title: "Right now: ESTOY + -ANDO",
+    theme: "chores",
+    rule: { title: "What is happening right now", points: [
+      "estar + -ando / -iendo = happening right now: Estoy limpiando. ¿Qué estás haciendo?",
+      "-AR → -ando (lavar → lavando). -ER/-IR → -iendo (barrer → barriendo, escribir → escribiendo).",
+      "A few change: leer → leyendo, dormir → durmiendo, decir → diciendo.",
+      "Use it only for right now. For habits use the simple present: Los sábados limpio mi cuarto." ] },
+    kid: "Helper mode 🧹: ¡ESTOY AYUDANDO! Estoy haciendo la cama. Estoy barriendo.",
+    dialogue: { title: "¿Qué estás haciendo? (What are you doing?)", ctx: "Saturday morning chores.",
+      roles: ["Mamá", "Hija"],
+      lines: [
+        D(0, "¿Qué estás haciendo, mi amor?", "What are you doing, sweetheart?"),
+        D(1, "Estoy haciendo mi cama.", "I'm making my bed."),
+        D(0, "¡Muy bien! ¿Y tu hermano?", "Very good! And your brother?"),
+        D(1, "Está jugando con el perro.", "He's playing with the dog."),
+        D(0, "¿Puedes ayudarme a poner la mesa?", "Can you help me set the table?"),
+        D(1, "¡Sí, ya voy!", "Yes, coming!"),
+      ],
+      qs: [
+        MC("What is the daughter doing?", ["Making her bed", "Washing the dishes", "Sleeping"], 0),
+        MC("What is her brother doing?", ["Sweeping", "Playing with the dog", "Reading"], 1),
+      ] },
+    ladders: [
+      [ L("I'm cleaning", "Estoy limpiando"), L("I'm cleaning the kitchen", "Estoy limpiando la cocina"), L("I'm cleaning the kitchen and Papá is washing the dishes", "Estoy limpiando la cocina y Papá está lavando los platos") ],
+      [ L("What are you doing?", "¿Qué estás haciendo?", ["qué estás haciendo"]), L("What are you doing right now?", "¿Qué estás haciendo ahora?", ["qué estás haciendo ahora", "qué estás haciendo ahora mismo"]), L("What are you doing right now? I'm reading a book.", "¿Qué estás haciendo ahora? Estoy leyendo un libro.", ["qué estás haciendo ahora estoy leyendo un libro"]) ],
+    ],
+    builds: [ B("Estoy haciendo mi cama", "I'm making my bed"), B("Mi hermano está barriendo la cocina", "My brother is sweeping the kitchen"), B("¿Qué estás haciendo ahora?", "What are you doing now?") ],
+    items: [
+      FILL("Yo estoy ___ los platos. (lavar)", ["lavando"], "Yo estoy lavando los platos", ["lavando", "lavo", "lavé"]),
+      FILL("Ella está ___ un libro. (leer)", ["leyendo"], "Ella está leyendo un libro", ["leyendo", "leiendo", "lee"]),
+      MC("'The baby is sleeping' →", ["El bebé está durmiendo", "El bebé está dormiendo", "El bebé es durmiendo"], 0, "dormir → durmiendo."),
+      MC("'Every Saturday I clean my room' (habit) →", ["Los sábados estoy limpiando mi cuarto", "Los sábados limpio mi cuarto"], 1, "Habits use the simple present."),
+      MC("¿Qué estás haciendo? means:", ["What did you do?", "What are you doing?", "What will you do?"], 1),
+    ],
+    phr: [ PHR("Estoy sacando la basura", "I'm taking out the trash", "basura"), PHR("Papá está poniendo la mesa", "Dad is setting the table", "mesa"), PHR("Mi cuarto ya está limpio", "My room is already clean", "limpio") ],
+    speaks: [ SPK("I'm making my bed.", "Estoy haciendo mi cama."), SPK("What are you doing? I'm helping Mamá.", "¿Qué estás haciendo? Estoy ayudando a Mamá.", "Say it while you actually do a chore today.") ],
+  },
+  {
+    title: "Hobbies: JUGAR, TOCAR & ME ENCANTA",
+    theme: "hobbies",
+    gram: { tense: "pres", verbs: ["jugar", "tocar", "bailar", "cantar", "dibujar", "nadar", "practicar"] },
+    rule: { title: "Play a game vs play an instrument", points: [
+      "JUGAR = play a sport or game: Juego béisbol. Jugamos fútbol. (jugar changes: juego, juegas, juega)",
+      "TOCAR = play an instrument: Toco el piano. Ella toca la guitarra.",
+      "ME ENCANTA = I love it (stronger than me gusta): Me encanta bailar. Me encantan los conciertos.",
+      "How often: siempre (always), a veces (sometimes), nunca (never), dos veces por semana (twice a week)." ] },
+    kid: "Fun time ⚾🎹: JUEGO béisbol. TOCO el piano. ¡ME ENCANTA bailar!",
+    dialogue: { title: "Después de la escuela (After school)", ctx: "Two friends talk about their hobbies.",
+      roles: ["Amigo", "Tú"],
+      lines: [
+        D(0, "¿Qué haces después de la escuela?", "What do you do after school?"),
+        D(1, "Toco el piano y practico ballet.", "I play the piano and I practice ballet."),
+        D(0, "¡Qué padre! ¿Practicas todos los días?", "How cool! Do you practice every day?"),
+        D(1, "El piano, sí. El ballet, dos veces por semana.", "Piano, yes. Ballet, twice a week."),
+        D(0, "Yo juego béisbol con mi equipo.", "I play baseball with my team."),
+        D(1, "¡Me encanta el béisbol! ¿Cuándo es tu partido?", "I love baseball! When is your game?"),
+      ],
+      qs: [
+        MC("How often is ballet practice?", ["Every day", "Twice a week", "Never"], 1),
+        MC("What does the friend play?", ["Soccer", "Piano", "Baseball"], 2),
+      ] },
+    ladders: [
+      [ L("I play the piano", "Toco el piano"), L("I play the piano every day", "Toco el piano todos los días"), L("I play the piano every day and my sister sings", "Toco el piano todos los días y mi hermana canta") ],
+      [ L("I love dancing", "Me encanta bailar"), L("I love dancing and singing", "Me encanta bailar y cantar"), L("I love dancing and singing, but I don't like swimming", "Me encanta bailar y cantar, pero no me gusta nadar") ],
+    ],
+    builds: [ B("Juego béisbol con mi equipo", "I play baseball with my team"), B("Mi hermana toca el piano", "My sister plays the piano"), B("Me encanta bailar ballet", "I love dancing ballet") ],
+    items: [
+      MC("'I play baseball' →", ["Toco béisbol", "Juego béisbol", "Juego el béisbol piano"], 1, "Sports and games use jugar."),
+      MC("'She plays the guitar' →", ["Ella juega la guitarra", "Ella toca la guitarra"], 1, "Instruments use tocar."),
+      FILL("Nosotros ___ fútbol los sábados. (jugar)", ["jugamos"], "Nosotros jugamos fútbol los sábados", ["jugamos", "juegamos", "tocamos"]),
+      MC("'I love it!' (strong) →", ["¡Me encanta!", "¡Me duele!", "¡Me llamo!"], 0),
+      MC("'sometimes' →", ["siempre", "nunca", "a veces"], 2),
+    ],
+    phr: [ PHR("Practico el piano todos los días", "I practice the piano every day", "piano"), PHR("Mi equipo juega el sábado", "My team plays on Saturday", "equipo"), PHR("Me encantan las canciones en español", "I love songs in Spanish", "canciones") ],
+    speaks: [ SPK("I play the piano. I love it!", "Toco el piano. ¡Me encanta!"), SPK("After school I play baseball with my team.", "Después de la escuela juego béisbol con mi equipo.", "Tell Mamá your favorite hobby and how often you do it.") ],
+  },
+  ],
+},
+{
+  name: "Month 4 · La vida diaria",
+  color: "#7A4E9E",
+  topics: [
+  {
+    title: "The body & ME DUELE",
+    theme: "body",
+    rule: { title: "Saying what hurts", points: [
+      "ME DUELE works like me gusta: Me duele la cabeza. (My head hurts.) Me duelen los pies. (My feet hurt.)",
+      "Use el / la with body parts, not my: Me lavo LAS manos. Me duele EL estómago.",
+      "Tengo fiebre = I have a fever. Estoy enfermo / enferma = I'm sick. Me siento mejor = I feel better.",
+      "Ask with care: ¿Qué te duele? ¿Estás bien? ¿Necesitas algo?" ] },
+    kid: "Doctor game 🩺: ¿QUÉ TE DUELE? Me duele la cabeza. ¡Ay, me duele el pie!",
+    dialogue: { title: "Con la doctora (At the doctor)", ctx: "A visit to the doctor's office.",
+      roles: ["Doctora", "Tú"],
+      lines: [
+        D(0, "Hola, ¿qué te pasa?", "Hi, what's wrong?"),
+        D(1, "Me duele la garganta.", "My throat hurts."),
+        D(0, "¿Tienes fiebre?", "Do you have a fever?"),
+        D(1, "Sí, un poco. Y estoy cansado.", "Yes, a little. And I'm tired."),
+        D(0, "Toma esta medicina y descansa dos días.", "Take this medicine and rest for two days."),
+        D(1, "Muchas gracias, doctora.", "Thank you very much, doctor."),
+      ],
+      qs: [
+        MC("What hurts?", ["The throat", "The foot", "The arm"], 0),
+        MC("How many days should the patient rest?", ["One", "Two", "Five"], 1),
+      ] },
+    ladders: [
+      [ L("My head hurts", "Me duele la cabeza"), L("My head hurts a lot", "Me duele mucho la cabeza", ["me duele la cabeza mucho"]), L("My head hurts a lot and I'm tired", "Me duele mucho la cabeza y estoy cansado", ["me duele mucho la cabeza y estoy cansada"]) ],
+      [ L("I'm sick", "Estoy enfermo", ["estoy enferma"]), L("I'm sick, I have a fever", "Estoy enfermo, tengo fiebre", ["estoy enferma tengo fiebre"]), L("I'm sick, I have a fever and I need medicine", "Estoy enfermo, tengo fiebre y necesito medicina", ["estoy enferma tengo fiebre y necesito medicina"]) ],
+    ],
+    builds: [ B("Me duele la cabeza", "My head hurts"), B("Me lavo las manos antes de comer", "I wash my hands before eating"), B("Hoy me siento mucho mejor", "Today I feel much better") ],
+    items: [
+      MC("'My feet hurt' →", ["Me duele los pies", "Me duelen los pies"], 1, "Plural body part → duelen."),
+      MC("'I wash my hands' →", ["Me lavo mis manos", "Me lavo las manos"], 1),
+      FILL("Me ___ el estómago. (hurts)", ["duele"], "Me duele el estómago", ["duele", "duelen", "gusta"]),
+      MC("'I have a fever' →", ["Soy fiebre", "Tengo fiebre", "Estoy fiebre"], 1),
+      MC("¿Qué te duele? means:", ["What do you like?", "What hurts?", "What's your name?"], 1),
+    ],
+    phr: [ PHR("Me duele mucho el brazo", "My arm hurts a lot", "brazo"), PHR("Me cepillo los dientes dos veces al día", "I brush my teeth twice a day", "dientes"), PHR("Ya me siento mejor, gracias", "I feel better now, thanks", "mejor") ],
+    speaks: [ SPK("My head hurts.", "Me duele la cabeza."), SPK("What hurts? My foot hurts a little.", "¿Qué te duele? Me duele un poco el pie.", "Play doctor with Liam: point and ask ¿Qué te duele?") ],
+  },
+  {
+    title: "Animals: comparing with MÁS… QUE",
+    theme: "animals",
+    rule: { title: "Bigger, faster, the best", points: [
+      "más + adjective + que = more … than: El elefante es más grande que el caballo.",
+      "menos + adjective + que = less … than: La tortuga es menos rápida que el conejo.",
+      "tan + adjective + como = as … as: El oso es tan fuerte como el león.",
+      "Special ones: mejor (better), peor (worse), mayor (older), menor (younger). Mi hermana es mayor que yo." ] },
+    kid: "Zoo race 🦁🐢: El león es MÁS RÁPIDO que la tortuga. El elefante es MÁS GRANDE.",
+    dialogue: { title: "En el zoológico (At the zoo)", ctx: "Brother and sister at the zoo.",
+      roles: ["Hermano", "Hermana"],
+      lines: [
+        D(0, "¡Mira la jirafa! Es muy alta.", "Look at the giraffe! It's very tall."),
+        D(1, "Sí, es más alta que el elefante.", "Yes, it's taller than the elephant."),
+        D(0, "Pero el elefante es más grande.", "But the elephant is bigger."),
+        D(1, "¿Cuál es tu animal favorito?", "What's your favorite animal?"),
+        D(0, "El león. Es el más fuerte.", "The lion. It's the strongest."),
+        D(1, "A mí me gustan los monos. ¡Son más divertidos!", "I like the monkeys. They're more fun!"),
+      ],
+      qs: [
+        MC("Which animal is taller than the elephant?", ["The lion", "The giraffe", "The monkey"], 1),
+        MC("Why does the sister like the monkeys?", ["They are stronger", "They are more fun", "They are bigger"], 1),
+      ] },
+    ladders: [
+      [ L("The lion is fast", "El león es rápido"), L("The lion is faster than the bear", "El león es más rápido que el oso"), L("The lion is faster than the bear, but the bear is bigger", "El león es más rápido que el oso, pero el oso es más grande") ],
+      [ L("My sister is older", "Mi hermana es mayor"), L("My sister is older than me", "Mi hermana es mayor que yo"), L("My sister is older than me and my brother is younger", "Mi hermana es mayor que yo y mi hermano es menor") ],
+    ],
+    builds: [ B("El elefante es más grande que el caballo", "The elephant is bigger than the horse"), B("La tortuga es muy lenta", "The turtle is very slow"), B("Mi animal favorito es el oso", "My favorite animal is the bear") ],
+    items: [
+      MC("'The horse is faster than the turtle' →", ["El caballo es más rápido que la tortuga", "El caballo es rápido más la tortuga"], 0),
+      MC("'better' →", ["más bueno", "mejor", "mayor"], 1),
+      FILL("El oso es tan fuerte ___ el león. (as … as)", ["como"], "El oso es tan fuerte como el león", ["como", "que", "más"]),
+      MC("'My brother is younger than me' →", ["Mi hermano es menor que yo", "Mi hermano es mayor que yo"], 0),
+      MC("'el pájaro' is:", ["the bird", "the fish", "the horse"], 0),
+    ],
+    phr: [ PHR("La jirafa es más alta que el árbol", "The giraffe is taller than the tree", "alta"), PHR("Los monos son muy divertidos", "The monkeys are very fun", "monos"), PHR("Mi hermana es mayor que yo", "My sister is older than me", "mayor") ],
+    speaks: [ SPK("The elephant is bigger than the horse.", "El elefante es más grande que el caballo."), SPK("My favorite animal is the lion. It's the strongest.", "Mi animal favorito es el león. Es el más fuerte.", "Compare two people at the table: ¿Quién es más alto?") ],
+  },
+  {
+    title: "Commands: ¡VEN! ¡AYÚDAME!",
+    theme: "kitchen",
+    rule: { title: "Telling someone what to do", points: [
+      "Friendly (tú) command = the él/ella form: habla, come, escribe, mezcla, corta.",
+      "Common irregulars: ven (come), pon (put), haz (do/make), di (say), sal (go out), ten (have), ve (go).",
+      "Pronouns stick on the end: ¡Ayúdame! (Help me!) ¡Dámelo! (Give it to me!) Add an accent to keep the stress.",
+      "Don't: no + the ending swapped: -ar verbs take -es (no toques), -er/-ir verbs take -as (no corras, no comas). Add por favor to be kind." ] },
+    kid: "Chef boss 👩‍🍳: ¡MEZCLA! ¡VEN! ¡AYÚDAME, por favor! Lávate las manos.",
+    dialogue: { title: "Hacemos galletas (Baking cookies)", ctx: "Mamá and a kid bake cookies.",
+      roles: ["Mamá", "Hijo"],
+      lines: [
+        D(0, "Ven, vamos a hacer galletas. Lávate las manos.", "Come, let's make cookies. Wash your hands."),
+        D(1, "¡Listo! ¿Qué hago?", "Done! What do I do?"),
+        D(0, "Pon el azúcar en el tazón y mezcla.", "Put the sugar in the bowl and mix."),
+        D(1, "¿Así?", "Like this?"),
+        D(0, "Sí, perfecto. ¡No toques el horno! Está caliente.", "Yes, perfect. Don't touch the oven! It's hot."),
+        D(1, "Está bien. ¡Mmm, huele delicioso!", "Okay. Mmm, it smells delicious!"),
+      ],
+      qs: [
+        MC("What are they making?", ["Soup", "Cookies", "Tacos"], 1),
+        MC("Why shouldn't he touch the oven?", ["It's dirty", "It's hot", "It's broken"], 1),
+      ] },
+    ladders: [
+      [ L("Come here", "Ven aquí"), L("Come here, please", "Ven aquí, por favor"), L("Come here, please, and help me", "Ven aquí, por favor, y ayúdame") ],
+      [ L("Put the plates", "Pon los platos"), L("Put the plates on the table", "Pon los platos en la mesa"), L("Put the plates on the table and don't run", "Pon los platos en la mesa y no corras") ],
+    ],
+    builds: [ B("Ven aquí por favor", "Come here please"), B("Pon la sal en la mesa", "Put the salt on the table"), B("No toques el horno", "Don't touch the oven") ],
+    items: [
+      MC("'Come!' (to a friend) →", ["¡Viene!", "¡Ven!", "¡Venir!"], 1),
+      MC("'Help me!' (to a friend) →", ["¡Ayúdame!", "¡Me ayuda!", "¡Ayudar me!"], 0),
+      FILL("___ la mesa, por favor. (poner, command)", ["pon"], "Pon la mesa, por favor", ["pon", "pone", "pongo"]),
+      MC("'Don't run!' (to a friend) →", ["¡No corre!", "¡No corras!", "¡No correr!"], 1),
+      MC("'la cuchara' is:", ["the spoon", "the fork", "the plate"], 0),
+    ],
+    phr: [ PHR("Mezcla el azúcar con la leche", "Mix the sugar with the milk", "azúcar"), PHR("Lávate las manos antes de cocinar", "Wash your hands before cooking", "manos"), PHR("Dame una cuchara, por favor", "Give me a spoon, please", "cuchara") ],
+    speaks: [ SPK("Come here, please.", "Ven aquí, por favor."), SPK("Put the plates on the table, please.", "Pon los platos en la mesa, por favor.", "Give one real command in Spanish while setting the table.") ],
+  },
+  {
+    title: "Clothes & shopping: LO, LA, LOS, LAS",
+    theme: "clothes",
+    rule: { title: "It and them, without repeating", points: [
+      "lo (him/it, masculine), la (her/it, feminine), los / las (them): ¿El suéter? Lo compro.",
+      "They go before the verb: La quiero. Los necesito. With an infinitive they can go on the end: Voy a comprarla.",
+      "Shopping lines: ¿Me lo puedo probar? (Can I try it on?) ¿Tiene otra talla? Me queda grande.",
+      "Colors agree too: la chamarra roja, los calcetines rojos, las botas negras." ] },
+    kid: "Dress up 👗🧢: ¿La gorra? ¡LA quiero! La camiseta es AZUL.",
+    dialogue: { title: "En la tienda de ropa (At the clothing store)", ctx: "Shopping for a winter jacket.",
+      roles: ["Vendedora", "Tú"],
+      lines: [
+        D(0, "Buenas tardes, ¿qué busca?", "Good afternoon, what are you looking for?"),
+        D(1, "Busco una chamarra para el invierno.", "I'm looking for a jacket for winter."),
+        D(0, "Esta chamarra azul es muy bonita.", "This blue jacket is very pretty."),
+        D(1, "Sí, me gusta. ¿Me la puedo probar?", "Yes, I like it. Can I try it on?"),
+        D(0, "Claro. El probador está allí.", "Of course. The fitting room is over there."),
+        D(1, "Me queda bien. ¡La compro!", "It fits me well. I'll buy it!"),
+      ],
+      qs: [
+        MC("What is the customer looking for?", ["Boots", "A jacket", "A hat"], 1),
+        MC("What color is the jacket?", ["Red", "Blue", "Green"], 1),
+      ] },
+    ladders: [
+      [ L("I want it", "La quiero", ["lo quiero"]), L("The blue jacket? I want it", "¿La chamarra azul? La quiero", ["la chamarra azul la quiero"]), L("The blue jacket? I want it, but it's too big on me", "¿La chamarra azul? La quiero, pero me queda grande", ["la chamarra azul la quiero pero me queda grande"]) ],
+      [ L("Can I try it on?", "¿Me lo puedo probar?", ["me lo puedo probar", "me la puedo probar", "puedo probármelo"]), L("Do you have another size?", "¿Tiene otra talla?", ["tiene otra talla"]), L("It fits me well, I'll buy it", "Me queda bien, lo compro", ["me queda bien la compro"]) ],
+    ],
+    builds: [ B("Busco una chamarra azul", "I'm looking for a blue jacket"), B("¿Me la puedo probar?", "Can I try it on?"), B("Me queda bien, la compro", "It fits me well, I'll buy it") ],
+    items: [
+      MC("¿El sombrero? Sí, ___ quiero.", ["lo", "la", "los"], 0, "el sombrero → lo."),
+      MC("¿Las botas? Sí, ___ necesito.", ["los", "las", "la"], 1),
+      FILL("Los calcetines ___ (rojo). (red, plural)", ["rojos"], "Los calcetines rojos", ["rojos", "roja", "rojas"]),
+      MC("'It's too big on me' →", ["Me queda grande", "Es muy pequeño", "Me queda bien"], 0),
+      MC("'la camiseta' is:", ["the T-shirt", "the skirt", "the sock"], 0),
+    ],
+    phr: [ PHR("¿Tiene esta falda en otra talla?", "Do you have this skirt in another size?", "talla"), PHR("Necesito calcetines nuevos", "I need new socks", "calcetines"), PHR("Me encanta tu vestido verde", "I love your green dress", "vestido") ],
+    speaks: [ SPK("The blue cap? I want it!", "¿La gorra azul? ¡La quiero!"), SPK("Can I try it on? It fits me well.", "¿Me lo puedo probar? Me queda bien.", "Describe what you're wearing today, colors included.") ],
+  },
+  ],
+},
+{
+  name: "Month 5 · ¡A hablar!",
+  color: "#B5523B",
+  topics: [
+  {
     title: "Future & ME GUSTARÍA",
     theme: "travel",
-    gram: { tense: "fut", verbs: ["hablar", "comer", "vivir", "estudiar", "viajar", "tener", "hacer", "poder", "venir", "salir"] },
+    gram: { tense: "fut", verbs: ["hablar", "comer", "vivir", "estudiar", "visitar", "tener", "hacer", "poder", "venir", "salir"] },
     rule: { title: "Two futures + the dream mood", points: [
-      "Near future: IR A + verb → Voy a estudiar. Vamos a viajar. (covers 80% of daily future talk)",
+      "Near future: IR A + verb → Voy a estudiar. Vamos a cocinar. (covers 80% of daily future talk)",
       "Will-future: infinitive + -é, -ás, -á, -emos, -án → hablaré, comerás. Irregular stems: tendr-, har-, podr-, saldr-, vendr-, dir-.",
       "Conditional = would: infinitive + -ía… Me gustaría = I would like (politest ask). ¿Podría…? = Could you…?",
       "Un día hablaré español con fluidez., say it like a promise." ] },
     kid: "Crystal ball 🔮: VOY A JUGAR = I'm going to play! Un día HABLARÉ español perfecto.",
-    dialogue: { title: "El viaje a México (The trip to Mexico)", ctx: "Planning a trip to visit family.",
+    dialogue: { title: "La visita de los abuelos (Grandparents' visit)", ctx: "Grandma and Grandpa are coming to visit.",
       roles: ["Mamá", "Papá"],
       lines: [
-        D(0, "El próximo año vamos a viajar a México.", "Next year we're going to travel to Mexico."),
+        D(0, "El próximo mes, los abuelos van a venir a visitarnos.", "Next month, Grandma and Grandpa are going to come visit us."),
         D(1, "¡Por fin! Los niños verán a sus abuelos.", "Finally! The kids will see their grandparents."),
         D(0, "Sí. Y hablarán español todo el día.", "Yes. And they'll speak Spanish all day."),
-        D(1, "¿Cuánto costará el viaje?", "How much will the trip cost?"),
-        D(0, "No sé, pero tendremos el dinero. Ahorramos cada mes.", "I don't know, but we'll have the money. We save every month."),
-        D(1, "Me gustaría visitar la playa también. ¡Será un gran viaje!", "I'd like to visit the beach too. It will be a great trip!"),
+        D(1, "¿Dónde van a dormir?", "Where are they going to sleep?"),
+        D(0, "En el cuarto de Liam. Él dormirá con sus hermanas.", "In Liam's room. He'll sleep with his sisters."),
+        D(1, "Me gustaría cocinar algo especial. ¡Será una gran visita!", "I'd like to cook something special. It will be a great visit!"),
       ],
       qs: [
-        MC("Where is the family going to travel?", ["Peru", "Mexico", "Texas"], 1),
-        MC("'Me gustaría visitar la playa' means:", ["I visited the beach", "I would like to visit the beach", "I will never visit the beach"], 1),
+        MC("Who is coming to visit?", ["The neighbors", "The grandparents", "The teacher"], 1),
+        MC("'Me gustaría cocinar algo especial' means:", ["I cooked something special", "I would like to cook something special", "I will never cook"], 1),
       ] },
     ladders: [
       [ L("I am going to study", "Voy a estudiar"), L("Tomorrow I am going to study Spanish", "Mañana voy a estudiar español"), L("Tomorrow I am going to study Spanish with my kids", "Mañana voy a estudiar español con mis hijos") ],
-      [ L("I will speak", "Hablaré", ["yo hablaré"]), L("One day I will speak Spanish very well", "Un día hablaré español muy bien"), L("One day I will speak Spanish very well and we will travel to Mexico", "Un día hablaré español muy bien y viajaremos a México") ],
+      [ L("I will speak", "Hablaré", ["yo hablaré"]), L("One day I will speak Spanish very well", "Un día hablaré español muy bien"), L("One day I will speak Spanish very well and my kids will speak two languages", "Un día hablaré español muy bien y mis hijos hablarán dos idiomas") ],
     ],
-    builds: [ B("Vamos a viajar a México", "We are going to travel to Mexico"), B("Un día hablaré español muy bien", "One day I will speak Spanish very well"), B("Me gustaría visitar la playa", "I would like to visit the beach") ],
+    builds: [ B("Vamos a visitar a los abuelos", "We are going to visit the grandparents"), B("Un día hablaré español muy bien", "One day I will speak Spanish very well"), B("Me gustaría visitar la playa", "I would like to visit the beach") ],
     items: [
       MC("I'm going to eat →", ["Voy a comer", "Voy comer", "Voy a como"], 0),
       FILL("Un día yo ___ español muy bien. (hablar, will)", ["hablaré", "hablare"], "Un día hablaré español muy bien", ["hablaré", "hablará", "hablo"]),
@@ -875,7 +1174,7 @@ const MONTHS = [
       [ L("A table, please", "Una mesa, por favor"), L("A table for five, please", "Una mesa para cinco, por favor"), L("Good evening, a table for five, please. Near the window.", "Buenas noches, una mesa para cinco, por favor. Cerca de la ventana.") ],
       [ L("Where is…?", "¿Dónde está…?", ["dónde está"]), L("Excuse me, where is the market?", "Disculpe, ¿dónde está el mercado?", ["disculpe dónde está el mercado"]), L("Excuse me, where is the market? Is it far or near?", "Disculpe, ¿dónde está el mercado? ¿Está lejos o cerca?", ["disculpe dónde está el mercado está lejos o cerca"]) ],
     ],
-    builds: [ B("Una mesa para cinco por favor", "A table for five, please"), B("¿Cuánto cuesta el boleto?", "How much does the ticket cost?"), B("La cuenta por favor, gracias", "The check please, thank you") ],
+    builds: [ B("Una mesa para cinco por favor", "A table for five, please"), B("¿Cuánto cuesta el helado?", "How much does the ice cream cost?"), B("La cuenta por favor, gracias", "The check please, thank you") ],
     items: [
       MC("How much does it cost? →", ["¿Cuánto cuesta?", "¿Cómo cuesta?", "¿Qué cuesta?"], 0),
       MC("The check, please →", ["El precio, por favor", "La cuenta, por favor", "El dinero, por favor"], 1),
@@ -884,7 +1183,7 @@ const MONTHS = [
       MC("¿El menú?, Sí, ___ tengo.", ["lo", "la", "le"], 0, "el menú → lo."),
       MC("'I'll take it' (buying) →", ["Lo llevo", "Lo quiero ir", "Me llevo yo"], 0),
     ],
-    phr: [ PHR("Quisiera pollo con arroz, por favor", "I would like chicken with rice, please", "quisiera"), PHR("¿Cuánto cuesta la maleta?", "How much does the suitcase cost?", "cuesta"), PHR("El hotel está cerca de la playa", "The hotel is near the beach", "cerca") ],
+    phr: [ PHR("Quisiera pollo con arroz, por favor", "I would like chicken with rice, please", "quisiera"), PHR("¿Cuánto cuesta la camisa?", "How much does the shirt cost?", "cuesta"), PHR("El mercado está cerca del parque", "The market is near the park", "cerca") ],
     speaks: [ SPK("Good evening! A table for five. I would like the fish. The check, please!", "¡Buenas noches! Una mesa para cinco. Quisiera el pescado. ¡La cuenta, por favor!", "Next family dinner out: Spanish from door to dessert."), SPK("Excuse me, where is the bathroom? Thank you very much!", "Disculpe, ¿dónde está el baño? ¡Muchas gracias!") ],
   },
   {
@@ -927,7 +1226,7 @@ const MONTHS = [
       SPK("I have a wife and three kids. My wife speaks Spanish and she is very smart.", "Tengo una esposa y tres hijos. Mi esposa habla español y es muy inteligente.", "Present + description."),
       SPK("Yesterday I worked, I went to a class, and at night we ate dinner together.", "Ayer trabajé, fui a una clase, y por la noche cenamos juntos.", "Preterite storytelling."),
       SPK("When I was young, I lived in the United States and I played sports.", "Cuando era joven, vivía en Estados Unidos y practicaba deportes.", "Imperfect background."),
-      SPK("Tomorrow I'm going to work, and one day we will travel to Mexico.", "Mañana voy a trabajar, y un día viajaremos a México.", "Both futures."),
+      SPK("Tomorrow I'm going to work, and one day I will speak Spanish with all my family.", "Mañana voy a trabajar, y un día hablaré español con toda mi familia.", "Both futures."),
       SPK("I am very grateful for my family. Good night!", "Estoy muy agradecido por mi familia. ¡Buenas noches!", "🎓 GRADUADO. Now schedule the all-Spanish dinner."),
     ],
   },
@@ -936,8 +1235,11 @@ const MONTHS = [
 ];
 
 // Flatten
-const TOPICS = MONTHS.flatMap((m, mi) => m.topics.map((t, ti) => ({ ...t, month: mi, color: m.color, index: mi * 6 + ti })));
-const TOTAL_DAYS = TOPICS.length * 5; // 90
+const TOPICS = MONTHS.flatMap((m, mi) => m.topics.map((t) => ({ ...t, month: mi, color: m.color }))).map((t, i) => ({ ...t, index: i }));
+const TOTAL_DAYS = TOPICS.length * 5; // 125
+// First lesson number of each month, and how many lessons it has.
+const MONTH_START = MONTHS.reduce((acc, m, i) => { acc.push(i === 0 ? 0 : acc[i - 1] + MONTHS[i - 1].topics.length * 5); return acc; }, []);
+const monthLen = (mi) => MONTHS[mi].topics.length * 5;
 
 // ============================================================
 // PROFILES, budget = target exercises per day
@@ -1143,6 +1445,12 @@ function buildDay(globalDay, profile) {
     (topic.speaks || []).forEach((s) => list.push({ ...s, sr: { k: s.es, en: s.en, kind: "phrase" }, _pri: 1 }));
   }
 
+  // Speaking stays short at the start: long lines wait until later units.
+  const maxWords = level === "k5" ? 5 : level === "k9" ? (topicIdx < 12 ? 8 : 99) : topicIdx < 6 ? 10 : 99;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    if (e.t === "speak" && e.es && e.es.replace(/…/g, " ").split(/\s+/).filter(Boolean).length > maxWords) list.splice(i, 1);
+  }
   // de-dupe + budget trim (drop pri 3 first, then pri 2, never pri 1)
   const seen = new Set();
   let out = list.filter((e) => {
@@ -1273,7 +1581,7 @@ const SKILL_META = {
 const PLACEMENT_STD = {
   base: [
     { id: "b1", skill: "vocab", type: "mc", q: "What does “gracias” mean?", opts: ["thank you", "please", "hello"] },
-    { id: "b2", skill: "reading", type: "mc", q: "“El hospital está cerca.” What is close by?", opts: ["the hospital", "the hotel", "the house"] },
+    { id: "b2", skill: "reading", type: "mc", q: "“El hospital está cerca.” What is close by?", opts: ["the hospital", "the park", "the house"] },
     { id: "b3", skill: "listening", type: "listen", say: "buenas noches", opts: ["good night", "good morning", "good afternoon"] },
     { id: "b4", skill: "vocab", type: "mc", q: "“tres” means…", opts: ["3", "2", "13"] },
     { id: "b5", skill: "listening", type: "listen", say: "Me gusta el chocolate.", opts: ["I like chocolate.", "I have chocolate.", "I want chocolate."] },
@@ -1314,9 +1622,9 @@ const PLACEMENT_STD = {
       { id: "p4e", skill: "speaking", type: "speak", es: "Ayer comimos tacos con la familia.", en: "Yesterday we ate tacos with the family." },
     ],
     [
-      { id: "p5a", skill: "grammar", type: "mc", q: "El verano que viene, nosotros ___ a la playa. (viajar)", opts: ["viajaremos", "viajábamos", "viajé"] },
+      { id: "p5a", skill: "grammar", type: "mc", q: "El verano que viene, nosotros ___ a la playa. (ir)", opts: ["iremos", "íbamos", "fui"] },
       { id: "p5b", skill: "grammar", type: "mc", q: "Me ___ un café, por favor.", opts: ["gustaría", "gustó", "gustan"] },
-      { id: "p5c", skill: "reading", type: "mc", q: "“Si tuviera más tiempo, viajaría por todo el mundo.”", opts: ["If I had more time, I would travel all over the world.", "I had time, so I traveled all over the world.", "When I have time, I travel the world."] },
+      { id: "p5c", skill: "reading", type: "mc", q: "“Si tuviera más tiempo, leería todos los libros.”", opts: ["If I had more time, I would read all the books.", "I had time, so I read all the books.", "When I have time, I read all the books."] },
       { id: "p5d", skill: "listening", type: "listen", say: "¿Me trae la cuenta, por favor?", opts: ["Could you bring me the check, please?", "Could you bring me the menu, please?", "Can I pay with a card, please?"] },
     ],
   ],
@@ -1388,18 +1696,20 @@ function readSkills(result) {
 // ============================================================
 const CHECKPOINTS = {
   std: [
-    { by: "2027-01-15", day: 10, can: "Greet people, introduce yourself and say your age" },
-    { by: "2027-02-15", day: 30, can: "Say how you feel and where things are, and order food and drinks" },
-    { by: "2027-03-15", day: 50, can: "Ask questions, describe your family and say what you like" },
-    { by: "2027-04-15", day: 65, can: "Tell time, handle numbers and prices and talk about your day" },
-    { by: GOAL_DATE, day: 85, can: "Order a meal, shop, ask for help and follow directions with no English" },
+    { day: 10, can: "Greet people, introduce yourself and say who's who" },
+    { day: 30, can: "Describe your home, say how you feel and where things are, and talk about daily activities" },
+    { day: 60, can: "Ask questions, describe your family, say what food you like, tell time and describe your routine" },
+    { day: 90, can: "Tell what happened yesterday, describe the past, say what you're doing right now and talk about hobbies" },
+    { day: 110, can: "Say what hurts, compare things, give simple instructions and shop for clothes" },
+    { day: 125, can: "Order a meal, ask for help, make plans and tell your story with no English" },
   ],
   k5: [
-    { by: "2027-01-15", day: 3, can: "hola, adiós, gracias, por favor, sí, no" },
-    { by: "2027-02-15", day: 10, can: "Names his family and 10 foods" },
-    { by: "2027-03-15", day: 20, can: "Says how he feels and counts to 10" },
-    { by: "2027-04-15", day: 35, can: "“¿Dónde está el baño?” and “Tengo hambre”" },
-    { by: GOAL_DATE, day: 45, can: "Orders his own helado 🍦" },
+    { day: 10, can: "hola, adiós, gracias, por favor, sí, no" },
+    { day: 30, can: "Names things in the house and says how he feels" },
+    { day: 60, can: "Names his family and foods, counts to 10 and says the time of day" },
+    { day: 90, can: "Says what he's doing and what he loves to play" },
+    { day: 110, can: "Says what hurts and names 10 animals" },
+    { day: 125, can: "Orders his own helado 🍦 and talks with Mamá in Spanish" },
   ],
 };
 const ROUTINES = {
@@ -1409,7 +1719,7 @@ const ROUTINES = {
   k5: ["🎙 Misión with Mamá or Papá, 1 minute", "Robo-Amigos, 5 minutes", "A short lesson every other day", "Mamá speaks only Spanish at bedtime"],
 };
 function computePlan(profile, progress) {
-  const target = profile.level === "k5" ? 45 : TOTAL_DAYS;
+  const target = TOTAL_DAYS;
   const done = doneDaySet(progress).size;
   const remaining = Math.max(0, target - done);
   const daysLeft = Math.max(0, daysBetween(todayStr(), GOAL_DATE) || 0);
@@ -1417,7 +1727,7 @@ function computePlan(profile, progress) {
   const perWeek = remaining ? Math.ceil(remaining / weeksLeft) : 0;
   const list = profile.level === "k5" ? CHECKPOINTS.k5 : CHECKPOINTS.std;
   const t = todayStr();
-  const checkpoints = list.map((c) => ({ ...c, status: done >= c.day ? "done" : t > c.by ? "behind" : "upcoming" }));
+  const checkpoints = list.map((c) => { const by = c.day >= TOTAL_DAYS ? GOAL_DATE : lessonTargetDate(c.day); return { ...c, by, status: done >= c.day ? "done" : t > by ? "behind" : "upcoming" }; });
   return { target, done, remaining, daysLeft, perWeek, checkpoints, routine: ROUTINES[profile.level] };
 }
 
@@ -1470,15 +1780,15 @@ const MISSION_MAX_TIER = { k5: 0, k9: 1, k11: 2, adult: 2 };
 const MASTERED_REPS = 3;
 function missionPhrases(profile, name, progress, dateStr) {
   const gender = profile.gender || "m";
-  const maxTier = MISSION_MAX_TIER[profile.level];
   const done = doneDaySet(progress).size;
+  const maxTier = Math.min(MISSION_MAX_TIER[profile.level], done < 10 ? 0 : done < 30 ? 1 : 2);
   const pool = MISSION_BANK.filter((m) => m.t <= maxTier && (!m.kid || profile.age) && (!m.g || m.g === gender));
   const counts = progress.mphr || {};
   const rng = mulberry32(hashStr((dateStr || todayStr()) + profile.id));
   const tieBreak = new Map(pool.map((m) => [m.es, rng()]));
   const chosen = [];
   for (let tier of MISSION_SLOTS[profile.level]) {
-    if (tier === 2 && done < 10) tier = 1;
+    tier = Math.min(tier, maxTier);
     let cands = pool.filter((m) => m.t === tier && !chosen.includes(m));
     while (cands.length && cands.every((m) => (counts[m.es] || 0) >= MASTERED_REPS) && tier < maxTier) {
       tier += 1;
@@ -2063,8 +2373,9 @@ function rolloverProtocol(p) {
   return { weekKey: wk, signed: {}, streak: p.counted ? p.streak : 0, counted: false };
 }
 
-function FamilyProtocol({ protocol, onSign, onExit }) {
+function FamilyProtocol({ protocol, onSign, onUnsign, onExit }) {
   const [justSignedId, setJustSignedId] = useState(null);
+  const [askUndo, setAskUndo] = useState(null);
   const total = PROTOCOL_ITEMS.length;
   const done = Object.keys(protocol.signed || {}).length;
   const pct = Math.round((done / total) * 100);
@@ -2104,9 +2415,18 @@ function FamilyProtocol({ protocol, onSign, onExit }) {
                   <div className="text-xs text-slate-400 font-medium mt-0.5">{item.subtitle}</div>
                   <div className="mt-2">
                     {stamp ? (
-                      <div className="flex items-center gap-2 text-emerald-400 font-extrabold text-sm">
+                      <div className="flex flex-wrap items-center gap-2 text-emerald-400 font-extrabold text-sm">
                         <span className="inline-block" style={{ transform: "rotate(-6deg)" }}>✓ Mamá firmó</span>
                         <span className="text-[10px] text-slate-500 font-bold">{stamp}</span>
+                        {askUndo === item.id ? (
+                          <span className="flex items-center gap-2 ml-auto">
+                            <span className="text-xs text-slate-300 font-bold">¿Deshacer?</span>
+                            <button onClick={() => { setAskUndo(null); onUnsign(item.id); }} data-testid="unsign-yes" className="px-2 py-1 rounded-lg bg-rose-600 text-white font-extrabold text-xs">Sí</button>
+                            <button onClick={() => setAskUndo(null)} className="px-2 py-1 rounded-lg border-2 border-slate-600 text-slate-300 font-extrabold text-xs">No</button>
+                          </span>
+                        ) : (
+                          <button onClick={() => setAskUndo(item.id)} data-testid="unsign" className="ml-auto text-xs text-slate-400 font-bold underline">Deshacer</button>
+                        )}
                       </div>
                     ) : (
                       <button onClick={() => sign(item.id)}
@@ -3531,7 +3851,7 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
       <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "var(--acc)" }}>
         <div className="text-xs font-extrabold tracking-widest uppercase opacity-80">Mi plan · {profile.emoji} {name}</div>
         <h2 className="text-2xl font-extrabold">{goalDays > 0 ? `${goalDays} días para la meta 🎯` : "¡Meta cumplida! 🎯"}</h2>
-        <p className="text-sm font-semibold opacity-90 mt-1">{plan.done} of {plan.target} lessons done{profile.level === "k5" ? " (his goal)" : ""}.</p>
+        <p className="text-sm font-semibold opacity-90 mt-1">{plan.done} of {plan.target} lessons done. On pace means 6 lessons a week, Sundays light.</p>
       </div>
 
       <div className="bg-slate-800 rounded-3xl border-2 border-slate-700 p-5 mb-4">
@@ -3560,8 +3880,18 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
       </div>
 
       <div className="bg-slate-800 rounded-3xl border-2 border-slate-700 p-5 mb-4">
-        <div className="text-xs font-extrabold tracking-widest uppercase text-slate-400 mb-3">🗓 Every day</div>
-        {plan.routine.map((r, i) => <p key={i} className="text-slate-200 font-semibold mb-2">{i + 1}. {r}</p>)}
+        <div className="text-xs font-extrabold tracking-widest uppercase text-slate-400 mb-3">🗓 Your week{placement ? ", built from your Prueba de nivel" : ""}</div>
+        {(() => { const w = weeklySchedule(profile, placement); return (<div data-testid="week-plan">
+          <p className="text-slate-400 font-extrabold text-xs uppercase mb-1">Every day</p>
+          {w.daily.map((r, i) => <p key={"d" + i} className="text-slate-200 font-semibold mb-1">{r}</p>)}
+          {w.other.length > 0 && <><p className="text-slate-400 font-extrabold text-xs uppercase mt-3 mb-1">Every other day</p>{w.other.map((r, i) => <p key={"o" + i} className="text-slate-200 font-semibold mb-1">{r}</p>)}</>}
+          <p className="text-slate-400 font-extrabold text-xs uppercase mt-3 mb-1">Sundays (light)</p>
+          {w.sunday.map((r, i) => <p key={"s" + i} className="text-slate-200 font-semibold mb-1">{r}</p>)}
+          <p className="text-slate-400 font-extrabold text-xs uppercase mt-3 mb-1">When needed</p>
+          {w.whenNeeded.map((r, i) => <p key={"n" + i} className="text-slate-200 font-semibold mb-1">{r}</p>)}
+          {w.why.length > 0 && <div className="mt-3">{w.why.map((r, i) => <p key={"w" + i} className="text-amber-200 font-semibold text-sm mb-1">★ {r}</p>)}</div>}
+          {!placement && <p className="text-amber-200 font-semibold text-sm mt-2">Take the Prueba de nivel and this plan adapts to you.</p>}
+        </div>); })()}
       </div>
 
       {sk && sk.focus.length > 0 && (
@@ -3578,7 +3908,7 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
             <div key={c.by} className="flex gap-3 items-start" data-status={c.status}>
               <div className="text-lg">{c.status === "done" ? "✅" : c.status === "behind" ? "⚠️" : "⬜"}</div>
               <div>
-                <div className="text-xs font-extrabold text-slate-400 uppercase">{c.by === GOAL_DATE ? "Course goal" : "By " + parseLocal(c.by).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · Day {c.day}</div>
+                <div className="text-xs font-extrabold text-slate-400 uppercase" data-testid="cp-label">{c.by === GOAL_DATE ? "Course goal · finish all " + c.day + " lessons" : "By " + shortDate(c.by) + " · finish lesson " + c.day}</div>
                 <div className="text-slate-200 font-semibold text-sm">{c.can}</div>
               </div>
             </div>
@@ -3829,7 +4159,7 @@ function FamilyBoard({ progressMap, names, currentId, balls }) {
 }
 
 // ---------- weekly stamps: one per finished week of lessons ----------
-const WEEK_CITIES = ["Lima", "Bogotá", "Sucre", "México", "Quito", "Cusco", "Oaxaca", "Santiago", "Montevideo", "Cartagena", "San Juan", "La Habana", "Panamá", "La Paz", "Guadalajara", "Asunción", "Caracas", "Buenos Aires"];
+const WEEK_CITIES = ["Lima", "Bogotá", "Sucre", "México", "Quito", "Cusco", "Oaxaca", "Santiago", "Montevideo", "Cartagena", "San Juan", "La Habana", "Panamá", "La Paz", "Guadalajara", "Asunción", "Caracas", "Buenos Aires", "Medellín", "San José", "Managua", "Santo Domingo", "Valparaíso", "Arequipa", "Tegucigalpa"];
 const STAMP_COLORS = ["#D9708A", "#4FA89B", "#D9A441", "#7C95C9"];
 function stampsFor(p) {
   const done = new Set(p.completed || []);
@@ -3960,14 +4290,14 @@ function MonthPathReal({ progress, nextDayNum, onStartDay, accent }) {
   const doneSet = doneDaySet(progress);
   const completedSet = new Set(progress.completed);
   const skippedSet = new Set(progress.skipped || []);
-  const nextMonth = Math.floor((Math.min(nextDayNum, TOTAL_DAYS) - 1) / 30);
+  const nextMonth = TOPICS[Math.floor((Math.min(nextDayNum, TOTAL_DAYS) - 1) / 5)].month;
   const [openMonth, setOpenMonth] = useState(nextMonth);
   useEffect(() => setOpenMonth(nextMonth), [nextMonth]);
   return (
     <div style={{ marginTop: 22 }}>
-      <div style={lbl(accent)}>EL CAMINO · 90 DÍAS</div>
+      <div style={lbl(accent)}>EL CAMINO · {TOTAL_DAYS} LECCIONES</div>
       {MONTHS.map((month, mi) => {
-        const monthDays = Array.from({ length: 30 }, (_, i) => mi * 30 + i + 1);
+        const monthDays = Array.from({ length: monthLen(mi) }, (_, i) => MONTH_START[mi] + i + 1);
         const doneCount = monthDays.filter((d) => doneSet.has(d)).length;
         const open = openMonth === mi;
         return (
@@ -3976,19 +4306,19 @@ function MonthPathReal({ progress, nextDayNum, onStartDay, accent }) {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 16 }}>{month.name}</div>
-                  <div style={{ fontSize: 12, color: MUTED }}>{doneCount}/30 days</div>
+                  <div style={{ fontSize: 12, color: MUTED }}>{doneCount}/{monthLen(mi)} lessons</div>
                 </div>
                 <div style={{ font: `700 14px ${F_MONO}`, color: accent }}>{open ? "−" : "+"}</div>
               </div>
-              <div style={{ marginTop: 8, height: 6, background: "#F1E8DB", borderRadius: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(doneCount / 30) * 100}%`, background: accent, borderRadius: 6 }} /></div>
+              <div style={{ marginTop: 8, height: 6, background: "#F1E8DB", borderRadius: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(doneCount / monthLen(mi)) * 100}%`, background: accent, borderRadius: 6 }} /></div>
             </button>
             {open && (
               <div className="grid gap-3" style={{ marginTop: 10 }}>
                 {month.topics.map((topic, ti) => {
-                  const base = (mi * 6 + ti) * 5;
+                  const base = MONTH_START[mi] + ti * 5;
                   return (
                     <div key={ti} style={{ background: "#fff", borderRadius: 16, padding: 14, boxShadow: cardShadow }}>
-                      <div style={{ fontWeight: 700, color: INK, marginBottom: 2 }}>Week {mi * 6 + ti + 1}: {topic.title}</div>
+                      <div style={{ fontWeight: 700, color: INK, marginBottom: 2 }}>Unit {MONTH_START[mi] / 5 + ti + 1}: {topic.title}</div>
                       <div style={{ fontSize: 12, color: MUTED, marginBottom: 10 }}>Learn · Build · Patterns · Gauntlet · Checkpoint</div>
                       <div className="flex gap-2">
                         {[1, 2, 3, 4, 5].map((n) => {
@@ -4039,7 +4369,7 @@ function ExtrasRow({ profile, protocol, onProtocol, onArcade, onReview, reviewCo
 
 // ---------- JOURNAL HOME (Papá, Milani, Madison) ----------
 function JournalHome(props) {
-  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, soundOn, onSound, onStories, onSounds, dinner, onDinner } = props;
+  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, soundOn, onSound, onStories, onSounds, dinner, onDinner, hoy, onHoy, onHoyCheck, onHoyUncheck, onUndoMission } = props;
   const th = themeOf(profile.id);
   const displayName = names[profile.id] || profile.label;
   const doneSet = doneDaySet(progress);
@@ -4094,6 +4424,8 @@ function JournalHome(props) {
           </button>
         )}
 
+        {hoy && <HoyList items={hoy} onAction={onHoy} onCheck={onHoyCheck} onUncheck={onHoyUncheck} accent={profile.id === "papa" ? "#1F3A5F" : th.ink} />}
+
         <button onClick={missionDone ? undefined : onMission} disabled={missionDone} data-testid="mission-card" data-done={missionDone ? "1" : "0"}
           style={{ display: "flex", width: "100%", textAlign: "left", background: "#fff", borderRadius: 16, boxShadow: cardShadow, overflow: "hidden", border: 0, padding: 0, cursor: missionDone ? "default" : "pointer", color: INK }}>
           <div style={{ flex: 1, padding: "14px 14px 14px 16px", borderRight: "2px dashed #E3D7C2" }}>
@@ -4110,8 +4442,10 @@ function JournalHome(props) {
             {!missionDone && <div style={{ font: `700 9px ${F_MONO}`, color: MUTED, marginTop: 6 }}>+{10 * phrases.length + 10} XP</div>}
           </div>
         </button>
+        {missionDone && onUndoMission && <MissionUndo onUndo={onUndoMission} />}
 
-        {nextDayNum <= TOTAL_DAYS && (
+        {!placement && <PlacementLock onPlacement={onPlacement} />}
+        {placement && nextDayNum <= TOTAL_DAYS && (
           <button onClick={() => onStartDay(nextDayNum)} data-testid="continue"
             style={{ display: "block", width: "100%", textAlign: "left", marginTop: 14, background: th.nx, color: th.nxInk, borderRadius: 16, padding: "14px 16px", border: 0, cursor: "pointer" }}>
             <div style={{ ...lbl(th.nxInk), opacity: 0.85, marginBottom: 4 }}>PRÓXIMO DESTINO · DÍA {nextDayNum}</div>
@@ -4274,7 +4608,7 @@ function baseMessage(b) {
   return <>¡Llegaste a <b style={{ color: RED }}>{b}ª base</b>! {b === 3 ? "Una más y llegas a " : "Sigue a "}<b style={{ color: RED }}>{b === 3 ? "home" : `${b + 1}ª base`}</b></>;
 }
 function StadiumHome(props) {
-  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, onArcade, soundOn, onSound, onStories, onSounds, dinner, onDinner } = props;
+  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, onArcade, soundOn, onSound, onStories, onSounds, dinner, onDinner, hoy, onHoy, onHoyCheck, onHoyUncheck, onUndoMission } = props;
   const displayName = names[profile.id] || profile.label;
   const doneSet = doneDaySet(progress);
   const nextDayNum = nextDayFor(progress);
@@ -4337,6 +4671,7 @@ function StadiumHome(props) {
             <span style={{ fontSize: 12, fontWeight: 400, color: MUTED }}>Find his starting point and get a personal plan.</span>
           </button>
         )}
+        {hoy && <HoyList items={hoy} onAction={onHoy} onCheck={onHoyCheck} onUncheck={onHoyUncheck} accent={NAVY} kid />}
         <button onClick={missionDone ? undefined : onMission} disabled={missionDone} data-testid="mission-card" data-done={missionDone ? "1" : "0"}
           style={{ ...big, background: missionDone ? "#F1E8DB" : YEL, padding: "14px 12px", flexDirection: "column", gap: 6, cursor: missionDone ? "default" : "pointer" }}>
           <span style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 32 }}><BatIcon size={50} />{missionDone ? "✓ Done" : "¡Al bat!"}</span>
@@ -4344,6 +4679,7 @@ function StadiumHome(props) {
             {phrases.map((ph) => <span key={ph.key} data-phrase="1" style={{ fontSize: 14, fontWeight: 700, background: "rgba(255,255,255,.6)", borderRadius: 10, padding: "2px 8px" }}>{ph.es}</span>)}
           </span>
         </button>
+        {missionDone && onUndoMission && <MissionUndo onUndo={onUndoMission} kid />}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 16 }}>
           <button onClick={() => onArcade("robo")} data-testid="jugar" style={{ ...big, background: "#7ED6A0", flexDirection: "column", gap: 4, padding: "12px 6px", fontSize: 22 }}><GloveIcon size={50} /><span>Jugar</span></button>
           <button onClick={onConversa} data-testid="conversa-btn" style={{ ...big, background: "#F7A6C1", flexDirection: "column", gap: 4, padding: "12px 6px", fontSize: 22 }}><RoboIcon size={50} /><span>Hablar</span></button>
@@ -4366,7 +4702,8 @@ function StadiumHome(props) {
             <div key={"e" + k} style={{ width: 98, height: 118, borderRadius: 12, border: `3px dashed #CDBFAA`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", font: `700 9px ${F_MONO}`, color: "#B5A890" }}>{k === 0 ? <span>TERMINA UN<br />JUEGO</span> : null}</div>
           ))}
         </div>
-        {nextDayNum <= TOTAL_DAYS && (
+        {!placement && <PlacementLock onPlacement={onPlacement} kid />}
+        {placement && nextDayNum <= TOTAL_DAYS && (
           <button onClick={() => onStartDay(nextDayNum)} data-testid="continue" style={{ marginTop: 18, width: "100%", display: "flex", alignItems: "center", gap: 12, background: NAVY, color: "#fff", borderRadius: 20, padding: "12px 18px", fontWeight: 700, fontSize: 18, border: 0, cursor: "pointer", fontFamily: F_NUM }}>
             <BaseballIcon size={30} /><span>Próximo juego</span><b style={{ marginLeft: "auto", fontSize: 22, color: YEL }}>Día {nextDayNum}</b>
           </button>
@@ -4910,6 +5247,178 @@ const STORIES = [
     pages: [SP("Hoy llueve mucho. No podemos ir al parque.", "It's raining a lot today. We can't go to the park.", "rain", ["girl", "boy"]), SP("Mi hermano está aburrido.", "My brother is bored.", "rain", ["boy"]), SP("Entonces hacemos un fuerte con almohadas.", "So we make a fort with pillows.", "bedroom", ["girl", "boy"]), SP("Leemos un cuento con una linterna.", "We read a story with a flashlight.", "bedroom", ["girl", "boy"]), SP("Por la tarde, sale el sol y hay un arcoíris.", "In the afternoon, the sun comes out and there is a rainbow.", "park", ["girl", "boy"]), SP("¡Fue un día muy divertido!", "It was a very fun day!", "park", ["girl", "boy", "dog"])],
     words: { llueve: "it rains", podemos: "we can", parque: "park", hermano: "brother", aburrido: "bored", hacemos: "we make", fuerte: "fort", almohadas: "pillows", leemos: "we read", cuento: "story", linterna: "flashlight", tarde: "afternoon", sale: "comes out", "arcoíris": "rainbow", divertido: "fun" },
     questions: [{ q: "¿Qué tiempo hace hoy?", options: ["Llueve", "Hace sol", "Nieva"], answer: "Llueve" }, { q: "¿Qué hacen con almohadas?", options: ["Un fuerte", "Una pizza", "Un dibujo"], answer: "Un fuerte" }, { q: "¿Qué hay por la tarde?", options: ["Un arcoíris", "Una tormenta", "Nieve"], answer: "Un arcoíris" }] },
+
+  // ---- v14: more stories for Liam ----
+  { id: "hola-robo", level: "k5", min: 2, title: "¡Hola, Robo!", title_en: "Hi, Robo!",
+    pages: [SP("Robo dice: «¡Hola!»", "Robo says: \"Hi!\"", "workshop", ["robo"]), SP("Rex dice: «¡Hola, Robo!»", "Rex says: \"Hi, Robo!\"", "workshop", ["robo", "dino"]), SP("«¿Cómo estás?», dice Robo.", "\"How are you?\" says Robo.", "workshop", ["robo", "dino"]), SP("«¡Muy bien, gracias!»", "\"Very well, thank you!\"", "workshop", ["dino"]), SP("Robo y Rex son amigos.", "Robo and Rex are friends.", "park", ["robo", "dino"])],
+    words: { dice: "says", "cómo": "how", "estás": "are you", muy: "very", bien: "well", gracias: "thank you", son: "are", amigos: "friends" },
+    questions: [{ q: "¿Qué dice Robo?", en: "What does Robo say?", options: ["👋", "😴", "🍎"], answer: "👋" }, { q: "¿Cómo está Rex?", en: "How is Rex?", options: ["😄", "😢", "😠"], answer: "😄" }, { q: "¿Son amigos?", en: "Are they friends?", options: ["👍", "👎", "❓"], answer: "👍" }] },
+  { id: "gato-azul", level: "k5", min: 7, title: "El gato y la pelota", title_en: "The cat and the ball",
+    pages: [SP("Mira, un gato.", "Look, a cat.", "park", ["cat"]), SP("El gato ve una pelota.", "The cat sees a ball.", "park", ["cat"]), SP("La pelota es roja.", "The ball is red.", "park", ["cat"]), SP("El gato corre y corre.", "The cat runs and runs.", "park", ["cat"]), SP("¡El gato tiene la pelota!", "The cat has the ball!", "park", ["cat", "boy"])],
+    words: { mira: "look", gato: "cat", ve: "sees", pelota: "ball", roja: "red", corre: "runs", tiene: "has" },
+    questions: [{ q: "¿Qué animal es?", en: "What animal is it?", options: ["🐱", "🐶", "🐮"], answer: "🐱" }, { q: "¿De qué color es la pelota?", en: "What color is the ball?", options: ["🔴", "🔵", "🟡"], answer: "🔴" }, { q: "¿Qué hace el gato?", en: "What does the cat do?", options: ["🏃", "😴", "🍕"], answer: "🏃" }] },
+  { id: "familia-liam", level: "k5", min: 13, title: "Mi familia", title_en: "My family",
+    pages: [SP("Esta es mi familia.", "This is my family.", "kitchen", ["mom", "dad", "boy"]), SP("Mi mamá es muy bonita.", "My mom is very pretty.", "kitchen", ["mom"]), SP("Mi papá es alto y fuerte.", "My dad is tall and strong.", "kitchen", ["dad"]), SP("Tengo dos hermanas.", "I have two sisters.", "kitchen", ["girl", "girl2"]), SP("¡Yo soy el más pequeño!", "I'm the littlest!", "kitchen", ["boy"])],
+    words: { esta: "this", familia: "family", bonita: "pretty", alto: "tall", fuerte: "strong", tengo: "I have", hermanas: "sisters", "pequeño": "little" },
+    questions: [{ q: "¿Cómo es papá?", en: "What is Dad like?", options: ["💪", "😴", "🐢"], answer: "💪" }, { q: "¿Cuántas hermanas?", en: "How many sisters?", options: ["2️⃣", "1️⃣", "3️⃣"], answer: "2️⃣" }, { q: "¿Quién es el más pequeño?", en: "Who is the littlest?", options: ["👦", "👨", "👩"], answer: "👦" }] },
+  { id: "rex-hambre", level: "k5", min: 17, title: "Rex tiene hambre", title_en: "Rex is hungry",
+    pages: [SP("Rex tiene hambre.", "Rex is hungry.", "kitchen", ["dino"]), SP("¿Quiere pan? No.", "Does he want bread? No.", "kitchen", ["dino"]), SP("¿Quiere leche? No.", "Does he want milk? No.", "kitchen", ["dino"]), SP("¿Quiere una manzana? ¡Sí!", "Does he want an apple? Yes!", "kitchen", ["dino"]), SP("Ñam, ñam. ¡Qué rico!", "Yum, yum. So tasty!", "kitchen", ["dino", "robo"])],
+    words: { hambre: "hunger", quiere: "wants", pan: "bread", leche: "milk", manzana: "apple", "qué": "how", rico: "tasty" },
+    questions: [{ q: "¿Cómo está Rex?", en: "How is Rex?", options: ["🍽️", "😴", "🥶"], answer: "🍽️" }, { q: "¿Qué quiere Rex?", en: "What does Rex want?", options: ["🍎", "🍞", "🥛"], answer: "🍎" }, { q: "¿Le gusta?", en: "Does he like it?", options: ["😋", "🤢", "😢"], answer: "😋" }] },
+  { id: "noche-estrellas", level: "k5", min: 24, title: "Buenas noches, estrellas", title_en: "Good night, stars",
+    pages: [SP("Es de noche.", "It's nighttime.", "night", ["boy"]), SP("Hay una luna grande.", "There is a big moon.", "night", ["boy"]), SP("Hay muchas estrellas.", "There are many stars.", "night", ["boy"]), SP("Mamá dice: «Buenas noches.»", "Mom says: \"Good night.\"", "bedroom", ["mom", "boy"]), SP("El niño duerme. Shhh.", "The boy sleeps. Shhh.", "bedroom", ["boy"])],
+    words: { noche: "night", hay: "there is / are", luna: "moon", grande: "big", muchas: "many", estrellas: "stars", duerme: "sleeps" },
+    questions: [{ q: "¿Qué hay en el cielo?", en: "What is in the sky?", options: ["🌙", "☀️", "🌈"], answer: "🌙" }, { q: "¿Hay estrellas?", en: "Are there stars?", options: ["⭐", "🍎", "🚗"], answer: "⭐" }, { q: "¿Qué hace el niño?", en: "What does the boy do?", options: ["😴", "🏃", "🎹"], answer: "😴" }] },
+  { id: "zoo-liam", level: "k5", min: 30, title: "En el zoológico", title_en: "At the zoo",
+    pages: [SP("Hoy vamos al zoológico.", "Today we go to the zoo.", "zoo", ["dad", "boy"]), SP("Mira, un león. ¡Es grande!", "Look, a lion. It's big!", "zoo", ["boy"]), SP("Mira, un mono. ¡Es chistoso!", "Look, a monkey. It's funny!", "zoo", ["boy"]), SP("Mira, una tortuga. Es muy lenta.", "Look, a turtle. It's very slow.", "zoo", ["boy"]), SP("¡Me encantan los animales!", "I love animals!", "zoo", ["dad", "boy"])],
+    words: { vamos: "we go", "zoológico": "zoo", "león": "lion", mono: "monkey", chistoso: "funny", tortuga: "turtle", lenta: "slow", encantan: "love", animales: "animals" },
+    questions: [{ q: "¿Qué animal es grande?", en: "Which animal is big?", options: ["🦁", "🐢", "🐒"], answer: "🦁" }, { q: "¿Qué animal es lento?", en: "Which animal is slow?", options: ["🐢", "🦁", "🐒"], answer: "🐢" }, { q: "¿Le gustan los animales?", en: "Does he like animals?", options: ["😍", "😡", "😴"], answer: "😍" }] },
+  { id: "nieve", level: "k5", min: 36, title: "¡Nieve!", title_en: "Snow!",
+    pages: [SP("Hace mucho frío.", "It's very cold.", "snow", ["boy"]), SP("¡Mira! Nieva.", "Look! It's snowing.", "snow", ["boy"]), SP("El niño se pone la chamarra.", "The boy puts on his jacket.", "snow", ["boy"]), SP("Las hermanas hacen un muñeco de nieve.", "The sisters make a snowman.", "snow", ["girl", "girl2"]), SP("¡Qué divertido!", "How fun!", "snow", ["girl", "boy", "girl2"])],
+    words: { hace: "it is (weather)", "frío": "cold", nieva: "it snows", pone: "puts on", chamarra: "jacket", hacen: "make", "muñeco": "figure (muñeco de nieve = snowman)", nieve: "snow", divertido: "fun" },
+    questions: [{ q: "¿Hace frío o calor?", en: "Is it cold or hot?", options: ["🥶", "🥵", "🌈"], answer: "🥶" }, { q: "¿Qué se pone el niño?", en: "What does the boy put on?", options: ["🧥", "🩳", "👒"], answer: "🧥" }, { q: "¿Qué hacen las hermanas?", en: "What do the sisters make?", options: ["⛄", "🎂", "🚗"], answer: "⛄" }] },
+  { id: "robo-ayuda", level: "k5", min: 43, title: "Robo ayuda en casa", title_en: "Robo helps at home",
+    pages: [SP("La casa está sucia.", "The house is dirty.", "kitchen", ["robo"]), SP("Robo barre el piso.", "Robo sweeps the floor.", "kitchen", ["robo"]), SP("Robo lava los platos.", "Robo washes the dishes.", "kitchen", ["robo"]), SP("Robo hace la cama.", "Robo makes the bed.", "bedroom", ["robo"]), SP("Mamá dice: «¡Gracias, Robo!»", "Mom says: \"Thank you, Robo!\"", "kitchen", ["mom", "robo"])],
+    words: { sucia: "dirty", barre: "sweeps", piso: "floor", lava: "washes", platos: "dishes", hace: "makes", cama: "bed" },
+    questions: [{ q: "¿Cómo está la casa?", en: "How is the house?", options: ["🤢", "✨", "🌙"], answer: "🤢" }, { q: "¿Qué lava Robo?", en: "What does Robo wash?", options: ["🍽️", "🚗", "🐶"], answer: "🍽️" }, { q: "¿Quién dice gracias?", en: "Who says thank you?", options: ["👩", "🦖", "🐱"], answer: "👩" }] },
+  { id: "doctor-rex", level: "k5", min: 50, title: "Rex va al doctor", title_en: "Rex goes to the doctor",
+    pages: [SP("¡Ay! Rex tiene una pata mala.", "Ouch! Rex has a sore foot.", "park", ["dino"]), SP("Rex va al doctor.", "Rex goes to the doctor.", "school", ["dino", "lady"]), SP("La doctora mira la pata.", "The doctor looks at the foot.", "school", ["dino", "lady"]), SP("«Descansa, Rex», dice ella.", "\"Rest, Rex,\" she says.", "school", ["dino", "lady"]), SP("Ahora Rex está mejor. ¡A jugar!", "Now Rex is better. Let's play!", "field", ["dino", "boy"])],
+    words: { mala: "bad / sore", pata: "paw / foot (animal)", doctor: "doctor", doctora: "doctor (woman)", mira: "looks at", descansa: "rest", mejor: "better", jugar: "to play" },
+    questions: [{ q: "¿Qué le duele a Rex?", en: "What hurts Rex?", options: ["🦶", "👀", "👂"], answer: "🦶" }, { q: "¿A dónde va Rex?", en: "Where does Rex go?", options: ["🩺", "🏖️", "🍦"], answer: "🩺" }, { q: "¿Cómo está al final?", en: "How is he at the end?", options: ["😄", "😢", "🤒"], answer: "😄" }] },
+  { id: "cumple-liam", level: "k5", min: 58, title: "¡Feliz cumpleaños!", title_en: "Happy birthday!",
+    pages: [SP("Hoy es el cumpleaños de Rex.", "Today is Rex's birthday.", "kitchen", ["dino"]), SP("Hay globos y un pastel.", "There are balloons and a cake.", "kitchen", ["dino"]), SP("Robo trae un regalo.", "Robo brings a gift.", "kitchen", ["robo", "dino"]), SP("Todos cantan: «¡Feliz cumpleaños!»", "Everyone sings: \"Happy birthday!\"", "kitchen", ["robo", "dino", "boy"]), SP("Rex sopla las velas. ¡Fuuu!", "Rex blows out the candles. Whoosh!", "kitchen", ["dino"])],
+    words: { "cumpleaños": "birthday", globos: "balloons", pastel: "cake", trae: "brings", regalo: "gift", cantan: "sing", sopla: "blows", velas: "candles" },
+    questions: [{ q: "¿Qué hay en la fiesta?", en: "What is at the party?", options: ["🎈", "🚒", "🐟"], answer: "🎈" }, { q: "¿Qué trae Robo?", en: "What does Robo bring?", options: ["🎁", "🍎", "⚽"], answer: "🎁" }, { q: "¿Qué sopla Rex?", en: "What does Rex blow out?", options: ["🕯️", "🎈", "🌙"], answer: "🕯️" }] },
+  { id: "carrera", level: "k5", min: 66, title: "La carrera", title_en: "The race",
+    pages: [SP("El conejo y la tortuga hacen una carrera.", "The rabbit and the turtle have a race.", "park", ["e:🐰", "e:🐢"]), SP("El conejo es muy rápido.", "The rabbit is very fast.", "park", ["e:🐰"]), SP("La tortuga es muy lenta.", "The turtle is very slow.", "park", ["e:🐢"]), SP("El conejo duerme debajo de un árbol.", "The rabbit sleeps under a tree.", "park", ["e:🐰"]), SP("¡La tortuga gana!", "The turtle wins!", "park", ["e:🐢", "boy"])],
+    words: { conejo: "rabbit", tortuga: "turtle", carrera: "race", "rápido": "fast", lenta: "slow", duerme: "sleeps", debajo: "under", "árbol": "tree", gana: "wins" },
+    questions: [{ q: "¿Quién es rápido?", en: "Who is fast?", options: ["🐰", "🐢", "🐘"], answer: "🐰" }, { q: "¿Qué hace el conejo?", en: "What does the rabbit do?", options: ["😴", "🍕", "🎹"], answer: "😴" }, { q: "¿Quién gana?", en: "Who wins?", options: ["🐢", "🐰", "🦁"], answer: "🐢" }] },
+  { id: "galletas-liam", level: "k5", min: 75, title: "Galletas con Mamá", title_en: "Cookies with Mom",
+    pages: [SP("Mamá y yo hacemos galletas.", "Mom and I make cookies.", "kitchen", ["mom", "boy"]), SP("Mamá dice: «Lávate las manos.»", "Mom says: \"Wash your hands.\"", "kitchen", ["mom", "boy"]), SP("Yo mezclo. Mezclo y mezclo.", "I mix. I mix and mix.", "kitchen", ["boy"]), SP("«¡No toques el horno!»", "\"Don't touch the oven!\"", "kitchen", ["mom"]), SP("Las galletas están listas. ¡Qué ricas!", "The cookies are ready. So tasty!", "kitchen", ["mom", "boy"])],
+    words: { hacemos: "we make", galletas: "cookies", "lávate": "wash", manos: "hands", mezclo: "I mix", toques: "touch", horno: "oven", listas: "ready", ricas: "tasty" },
+    questions: [{ q: "¿Qué hacen?", en: "What do they make?", options: ["🍪", "🍕", "🌮"], answer: "🍪" }, { q: "¿Qué se lava el niño?", en: "What does the boy wash?", options: ["✋", "🦶", "🚗"], answer: "✋" }, { q: "¿Qué no toca?", en: "What doesn't he touch?", options: ["🔥", "🥛", "🍎"], answer: "🔥" }] },
+  { id: "equipo-liam", level: "k5", min: 85, title: "Mi equipo", title_en: "My team",
+    pages: [SP("Tengo un equipo de béisbol.", "I have a baseball team.", "field", ["boy"]), SP("Mi gorra es roja.", "My cap is red.", "field", ["boy"]), SP("Papá dice: «¡Corre, corre!»", "Dad says: \"Run, run!\"", "field", ["dad", "boy"]), SP("Llego a la base. ¡Safe!", "I get to the base. Safe!", "field", ["boy"]), SP("Mi equipo gana. ¡Somos campeones!", "My team wins. We are champions!", "field", ["boy", "friend"])],
+    words: { equipo: "team", gorra: "cap", roja: "red", corre: "run", llego: "I arrive", base: "base", gana: "wins", somos: "we are", campeones: "champions" },
+    questions: [{ q: "¿De qué color es la gorra?", en: "What color is the cap?", options: ["🔴", "🔵", "🟢"], answer: "🔴" }, { q: "¿Qué dice papá?", en: "What does Dad say?", options: ["🏃", "😴", "🍽️"], answer: "🏃" }, { q: "¿Qué pasa al final?", en: "What happens at the end?", options: ["🏆", "😢", "❓"], answer: "🏆" }] },
+  { id: "jardin", level: "k5", min: 95, title: "Las flores del jardín", title_en: "The garden flowers",
+    pages: [SP("En el jardín hay flores.", "In the garden there are flowers.", "garden", ["girl"]), SP("Hay flores rojas y amarillas.", "There are red and yellow flowers.", "garden", ["girl"]), SP("Un pájaro canta en el árbol.", "A bird sings in the tree.", "garden", ["e:🐦"]), SP("Yo riego las plantas.", "I water the plants.", "garden", ["boy"]), SP("¡El jardín está muy bonito!", "The garden is very pretty!", "garden", ["girl", "boy"])],
+    words: { "jardín": "garden", flores: "flowers", rojas: "red", amarillas: "yellow", "pájaro": "bird", canta: "sings", riego: "I water", plantas: "plants", bonito: "pretty" },
+    questions: [{ q: "¿Qué hay en el jardín?", en: "What is in the garden?", options: ["🌸", "🚗", "🍕"], answer: "🌸" }, { q: "¿Quién canta?", en: "Who sings?", options: ["🐦", "🐶", "🐢"], answer: "🐦" }, { q: "¿Qué hace el niño?", en: "What does the boy do?", options: ["🪴", "⚾", "🎹"], answer: "🪴" }] },
+  { id: "robo-perdido", level: "k5", min: 105, title: "¿Dónde está Robo?", title_en: "Where is Robo?",
+    pages: [SP("¿Dónde está Robo?", "Where is Robo?", "bedroom", ["boy"]), SP("¿Está debajo de la cama? No.", "Is he under the bed? No.", "bedroom", ["boy"]), SP("¿Está en la cocina? No.", "Is he in the kitchen? No.", "kitchen", ["boy"]), SP("¿Está en el jardín? ¡Sí!", "Is he in the garden? Yes!", "garden", ["boy", "robo"]), SP("Robo está con las flores. ¡Te encontré!", "Robo is with the flowers. I found you!", "garden", ["boy", "robo"])],
+    words: { "dónde": "where", "está": "is", debajo: "under", cama: "bed", cocina: "kitchen", "jardín": "garden", flores: "flowers", "encontré": "I found" },
+    questions: [{ q: "¿Está debajo de la cama?", en: "Is he under the bed?", options: ["👎", "👍", "🤷"], answer: "👎" }, { q: "¿Dónde está Robo?", en: "Where is Robo?", options: ["🌸", "🛏️", "🍳"], answer: "🌸" }, { q: "¿Cómo está el niño al final?", en: "How is the boy at the end?", options: ["😄", "😢", "😠"], answer: "😄" }] },
+  { id: "gran-final", level: "k5", min: 115, title: "Liam habla español", title_en: "Liam speaks Spanish",
+    pages: [SP("El niño habla español.", "The boy speaks Spanish.", "kitchen", ["boy"]), SP("Dice: «Buenos días, Mamá.»", "He says: \"Good morning, Mom.\"", "kitchen", ["boy", "mom"]), SP("Dice: «Quiero agua, por favor.»", "He says: \"I want water, please.\"", "kitchen", ["boy"]), SP("Dice: «Me encanta el béisbol.»", "He says: \"I love baseball.\"", "field", ["boy"]), SP("Mamá dice: «¡Estoy muy orgullosa de ti!»", "Mom says: \"I'm very proud of you!\"", "kitchen", ["mom", "boy"])],
+    words: { habla: "speaks", "español": "Spanish", quiero: "I want", agua: "water", encanta: "love", orgullosa: "proud" },
+    questions: [{ q: "¿Qué habla el niño?", en: "What does the boy speak?", options: ["🗣️", "😴", "🎹"], answer: "🗣️" }, { q: "¿Qué quiere?", en: "What does he want?", options: ["💧", "🍕", "🎈"], answer: "💧" }, { q: "¿Cómo está Mamá?", en: "How is Mom?", options: ["🥰", "😠", "😴"], answer: "🥰" }] },
+  // ---- v14: more stories for the girls (Papá can read them too) ----
+  { id: "nueva-amiga", level: "kids", min: 5, title: "Una amiga nueva", title_en: "A new friend",
+    pages: [SP("Hay una niña nueva en la clase.", "There is a new girl in the class.", "school", ["girl2"]), SP("Se llama Valentina. Es tímida.", "Her name is Valentina. She is shy.", "school", ["girl2"]), SP("Ana dice: «¡Hola! Me llamo Ana. ¿Cómo estás?»", "Ana says: \"Hi! My name is Ana. How are you?\"", "school", ["girl", "girl2"]), SP("Valentina sonríe: «Bien, gracias. Mucho gusto.»", "Valentina smiles: \"Fine, thanks. Nice to meet you.\"", "school", ["girl", "girl2"]), SP("Ahora son amigas.", "Now they are friends.", "park", ["girl", "girl2"])],
+    words: { nueva: "new", "niña": "girl", clase: "class", "tímida": "shy", "sonríe": "smiles", gusto: "pleasure (mucho gusto = nice to meet you)", amigas: "friends" },
+    questions: [{ q: "¿Cómo se llama la niña nueva?", options: ["Valentina", "Ana", "Sofía"], answer: "Valentina" }, { q: "¿Cómo es Valentina al principio?", options: ["Tímida", "Enojada", "Cansada"], answer: "Tímida" }, { q: "¿Qué son al final?", options: ["Amigas", "Hermanas", "Maestras"], answer: "Amigas" }] },
+  { id: "perrito", level: "kids", min: 9, title: "El perrito perdido", title_en: "The lost puppy",
+    pages: [SP("Un perrito está solo en el parque.", "A puppy is alone in the park.", "park", ["dog"]), SP("Lucía lo ve. «¿Estás perdido?»", "Lucía sees it. \"Are you lost?\"", "park", ["girl", "dog"]), SP("El perrito tiene un collar con un nombre: Toby.", "The puppy has a collar with a name: Toby.", "park", ["dog"]), SP("Una señora llega corriendo. «¡Toby! ¡Aquí estás!»", "A lady arrives running. \"Toby! Here you are!\"", "park", ["lady", "dog"]), SP("La señora dice: «Muchas gracias, niña.»", "The lady says: \"Thank you very much, girl.\"", "park", ["lady", "girl"]), SP("Lucía está muy feliz.", "Lucía is very happy.", "park", ["girl"])],
+    words: { perrito: "puppy", solo: "alone", perdido: "lost", collar: "collar", nombre: "name", "señora": "lady", corriendo: "running", "aquí": "here", feliz: "happy" },
+    questions: [{ q: "¿Dónde está el perrito?", options: ["En el parque", "En la escuela", "En la cocina"], answer: "En el parque" }, { q: "¿Cómo se llama el perrito?", options: ["Toby", "Rex", "Leo"], answer: "Toby" }, { q: "¿Cómo está Lucía al final?", options: ["Muy feliz", "Muy triste", "Enferma"], answer: "Muy feliz" }] },
+  { id: "dia-lluvioso", level: "kids", min: 21, title: "Un día de lluvia", title_en: "A rainy day",
+    pages: [SP("Hoy llueve mucho. No podemos salir.", "Today it's raining a lot. We can't go out.", "rain", ["girl", "girl2"]), SP("Mi hermana y yo estamos aburridas.", "My sister and I are bored.", "rain", ["girl", "girl2"]), SP("Mamá tiene una idea: «¡Hagan una obra de teatro!»", "Mom has an idea: \"Put on a play!\"", "bedroom", ["mom", "girl"]), SP("Usamos sábanas para el escenario.", "We use sheets for the stage.", "bedroom", ["girl", "girl2"]), SP("Liam es el público. Aplaude mucho.", "Liam is the audience. He claps a lot.", "bedroom", ["boy"]), SP("¡Es el mejor día de lluvia!", "It's the best rainy day!", "bedroom", ["girl", "girl2", "boy"])],
+    words: { llueve: "it rains", podemos: "we can", salir: "go out", aburridas: "bored", idea: "idea", hagan: "make (you all)", obra: "play (obra de teatro)", "sábanas": "sheets", escenario: "stage", "público": "audience", aplaude: "claps", mejor: "best" },
+    questions: [{ q: "¿Qué tiempo hace?", options: ["Llueve", "Hace sol", "Nieva"], answer: "Llueve" }, { q: "¿Qué idea tiene Mamá?", options: ["Hacer una obra de teatro", "Ir al parque", "Dormir"], answer: "Hacer una obra de teatro" }, { q: "¿Qué hace Liam?", options: ["Aplaude", "Llora", "Canta"], answer: "Aplaude" }] },
+  { id: "examen-piano", level: "kids", min: 29, title: "La lección difícil", title_en: "The hard lesson",
+    pages: [SP("La maestra de piano me da una canción nueva.", "The piano teacher gives me a new song.", "piano", ["girl", "lady"]), SP("Es muy difícil. Tiene muchas notas.", "It's very hard. It has lots of notes.", "piano", ["girl"]), SP("El lunes toco mal. El martes toco un poco mejor.", "On Monday I play badly. On Tuesday I play a little better.", "piano", ["girl"]), SP("Practico quince minutos cada día.", "I practice fifteen minutes every day.", "piano", ["girl"]), SP("El viernes la toco sin errores.", "On Friday I play it with no mistakes.", "piano", ["girl"]), SP("La maestra dice: «¡Excelente trabajo!»", "The teacher says: \"Excellent work!\"", "piano", ["girl", "lady"])],
+    words: { maestra: "teacher", "canción": "song", "difícil": "hard", notas: "notes", lunes: "Monday", martes: "Tuesday", mal: "badly", mejor: "better", practico: "I practice", quince: "fifteen", viernes: "Friday", errores: "mistakes" },
+    questions: [{ q: "¿Cómo es la canción nueva?", options: ["Muy difícil", "Muy fácil", "Muy corta"], answer: "Muy difícil" }, { q: "¿Cuánto practica cada día?", options: ["Quince minutos", "Dos horas", "Un minuto"], answer: "Quince minutos" }, { q: "¿Qué día la toca sin errores?", options: ["El viernes", "El lunes", "El domingo"], answer: "El viernes" }] },
+  { id: "cocina-abuela", level: "kids", min: 33, title: "La cocina de la abuela", title_en: "Grandma's kitchen",
+    pages: [SP("Los domingos visitamos a la abuela.", "On Sundays we visit Grandma.", "kitchen", ["lady", "girl"]), SP("Ella hace arroz, frijoles y tortillas.", "She makes rice, beans and tortillas.", "kitchen", ["lady"]), SP("Yo la ayudo con las tortillas.", "I help her with the tortillas.", "kitchen", ["lady", "girl"]), SP("Mis tortillas no son redondas. ¡Son de muchas formas!", "My tortillas aren't round. They come in lots of shapes!", "kitchen", ["girl"]), SP("La abuela se ríe: «No importa. ¡Están deliciosas!»", "Grandma laughs: \"It doesn't matter. They're delicious!\"", "kitchen", ["lady", "girl"])],
+    words: { domingos: "Sundays", visitamos: "we visit", abuela: "grandma", hace: "makes", frijoles: "beans", tortillas: "tortillas", ayudo: "I help", redondas: "round", formas: "shapes", "ríe": "laughs", importa: "matters", deliciosas: "delicious" },
+    questions: [{ q: "¿Cuándo visitan a la abuela?", options: ["Los domingos", "Los lunes", "Nunca"], answer: "Los domingos" }, { q: "¿Con qué ayuda la niña?", options: ["Con las tortillas", "Con la sopa", "Con el pastel"], answer: "Con las tortillas" }, { q: "¿Cómo están las tortillas?", options: ["Deliciosas", "Frías", "Malas"], answer: "Deliciosas" }] },
+  { id: "pajaro-herido", level: "kids", min: 45, title: "El pajarito", title_en: "The little bird",
+    pages: [SP("Ayer encontramos un pajarito en el jardín.", "Yesterday we found a little bird in the garden.", "garden", ["girl", "girl2"]), SP("No podía volar. Tenía un ala lastimada.", "It couldn't fly. It had a hurt wing.", "garden", ["girl2", "e:🐦"]), SP("Papá hizo una casita con una caja.", "Dad made a little house from a box.", "garden", ["dad"]), SP("Le dimos agua y semillas.", "We gave it water and seeds.", "garden", ["girl", "girl2"]), SP("Tres días después, el pajarito voló.", "Three days later, the little bird flew.", "garden", ["e:🐦"]), SP("Estábamos tristes, pero también muy contentas.", "We were sad, but also very happy.", "garden", ["girl", "girl2"])],
+    words: { encontramos: "we found", pajarito: "little bird", "podía": "could", volar: "fly", "tenía": "had", ala: "wing", lastimada: "hurt", hizo: "made", casita: "little house", caja: "box", dimos: "we gave", semillas: "seeds", "voló": "flew", "estábamos": "we were", contentas: "happy" },
+    questions: [{ q: "¿Dónde encontraron el pajarito?", options: ["En el jardín", "En la escuela", "En el teatro"], answer: "En el jardín" }, { q: "¿Qué hizo Papá?", options: ["Una casita con una caja", "Un pastel", "Una llamada"], answer: "Una casita con una caja" }, { q: "¿Qué pasó después de tres días?", options: ["El pajarito voló", "El pajarito durmió", "Llovió"], answer: "El pajarito voló" }] },
+  { id: "carta-maestra", level: "kids", min: 50, title: "Una carta para la maestra", title_en: "A letter for the teacher",
+    pages: [SP("Es el último día de clase de la maestra Rosa.", "It's Teacher Rosa's last day of class.", "school", ["lady"]), SP("Elena quiere escribirle una carta.", "Elena wants to write her a letter.", "school", ["girl"]), SP("Escribe: «Querida maestra, gracias por su paciencia.»", "She writes: \"Dear teacher, thank you for your patience.\"", "school", ["girl"]), SP("«Usted me enseñó a leer en español.»", "\"You taught me to read in Spanish.\"", "school", ["girl"]), SP("La maestra lee la carta y llora un poquito.", "The teacher reads the letter and cries a little.", "school", ["lady"]), SP("«Gracias, Elena. Nunca te voy a olvidar.»", "\"Thank you, Elena. I will never forget you.\"", "school", ["lady", "girl"])],
+    words: { "último": "last", carta: "letter", escribirle: "write to her", querida: "dear", paciencia: "patience", usted: "you (formal)", "enseñó": "taught", llora: "cries", poquito: "little bit", nunca: "never", olvidar: "forget" },
+    questions: [{ q: "¿Qué escribe Elena?", options: ["Una carta", "Un libro", "Una canción"], answer: "Una carta" }, { q: "¿Qué le enseñó la maestra?", options: ["A leer en español", "A nadar", "A tocar el piano"], answer: "A leer en español" }, { q: "¿Qué hace la maestra al leer la carta?", options: ["Llora un poquito", "Se enoja", "Se duerme"], answer: "Llora un poquito" }] },
+  { id: "festival", level: "kids", min: 62, title: "El festival de baile", title_en: "The dance festival",
+    pages: [SP("El sábado fue el festival de baile.", "The dance festival was on Saturday.", "stage", ["girl", "girl2"]), SP("Había grupos de muchas escuelas.", "There were groups from many schools.", "stage", []), SP("Nuestro grupo bailó un baile folclórico.", "Our group danced a folk dance.", "stage", ["girl", "girl2"]), SP("Las faldas eran largas y de muchos colores.", "The skirts were long and very colorful.", "stage", ["girl"]), SP("Cuando terminamos, el público se levantó.", "When we finished, the audience stood up.", "stage", []), SP("¡Ganamos el segundo lugar!", "We won second place!", "stage", ["girl", "girl2"])],
+    words: { festival: "festival", baile: "dance", grupos: "groups", "bailó": "danced", "folclórico": "folk", faldas: "skirts", "eran": "were", largas: "long", terminamos: "we finished", "público": "audience", "levantó": "stood up", ganamos: "we won", segundo: "second", lugar: "place" },
+    questions: [{ q: "¿Qué bailó el grupo?", options: ["Un baile folclórico", "Ballet", "Hip hop"], answer: "Un baile folclórico" }, { q: "¿Cómo eran las faldas?", options: ["Largas y de muchos colores", "Cortas y negras", "Blancas"], answer: "Largas y de muchos colores" }, { q: "¿Qué lugar ganaron?", options: ["El segundo lugar", "El primer lugar", "Ninguno"], answer: "El segundo lugar" }] },
+  { id: "hermanas-pelea", level: "kids", min: 68, title: "Lo siento", title_en: "I'm sorry",
+    pages: [SP("Clara tomó el suéter favorito de Elena sin preguntar.", "Clara took Elena's favorite sweater without asking.", "bedroom", ["girl2"]), SP("Elena estaba muy enojada.", "Elena was very angry.", "bedroom", ["girl"]), SP("No se hablaron en toda la mañana.", "They didn't talk to each other all morning.", "bedroom", ["girl", "girl2"]), SP("En la tarde, Clara dijo: «Lo siento. Fue mi culpa.»", "In the afternoon, Clara said: \"I'm sorry. It was my fault.\"", "bedroom", ["girl2", "girl"]), SP("Elena respondió: «Está bien. La próxima vez, pregúntame.»", "Elena answered: \"It's okay. Next time, ask me.\"", "bedroom", ["girl", "girl2"]), SP("Las hermanas se abrazaron.", "The sisters hugged.", "bedroom", ["girl", "girl2"])],
+    words: { "tomó": "took", "suéter": "sweater", favorito: "favorite", preguntar: "asking", enojada: "angry", hablaron: "talked", toda: "all", "dijo": "said", siento: "feel (lo siento = I'm sorry)", culpa: "fault", "respondió": "answered", "próxima": "next", "pregúntame": "ask me", abrazaron: "hugged" },
+    questions: [{ q: "¿Qué tomó Clara?", options: ["El suéter de Elena", "El libro de Elena", "La gorra de Liam"], answer: "El suéter de Elena" }, { q: "¿Cómo estaba Elena?", options: ["Muy enojada", "Muy feliz", "Cansada"], answer: "Muy enojada" }, { q: "¿Qué hicieron al final?", options: ["Se abrazaron", "Se fueron", "Lloraron"], answer: "Se abrazaron" }] },
+  { id: "zoo-noche", level: "kids", min: 78, title: "Una noche en el zoológico", title_en: "A night at the zoo",
+    pages: [SP("La escuela organizó una noche en el zoológico.", "The school organized a night at the zoo.", "zoo", ["girl", "lady"]), SP("Con linternas, caminamos entre los animales.", "With flashlights, we walked among the animals.", "night", ["girl", "girl2"]), SP("Los leones estaban despiertos y parecían más grandes que de día.", "The lions were awake and looked bigger than in the daytime.", "night", []), SP("La guía nos explicó que los búhos cazan de noche.", "The guide explained that owls hunt at night.", "night", ["lady"]), SP("Dormimos en casas de campaña cerca de las jirafas.", "We slept in tents near the giraffes.", "night", ["girl", "girl2"]), SP("¡Fue la noche más emocionante del año!", "It was the most exciting night of the year!", "zoo", ["girl", "girl2"])],
+    words: { "organizó": "organized", linternas: "flashlights", caminamos: "we walked", entre: "among", despiertos: "awake", "guía": "guide", "explicó": "explained", "búhos": "owls", cazan: "hunt", dormimos: "we slept", casas: "houses (casas de campaña = tents)", "campaña": "(casas de campaña = tents)", jirafas: "giraffes", emocionante: "exciting" },
+    questions: [{ q: "¿Qué usaron para ver?", options: ["Linternas", "Velas", "Teléfonos"], answer: "Linternas" }, { q: "¿Qué animales cazan de noche?", options: ["Los búhos", "Las vacas", "Los conejos"], answer: "Los búhos" }, { q: "¿Dónde durmieron?", options: ["En casas de campaña", "En el carro", "En la escuela"], answer: "En casas de campaña" }] },
+  { id: "musical", level: "kids", min: 84, title: "La audición", title_en: "The audition",
+    pages: [SP("Hay audiciones para el musical de primavera.", "There are auditions for the spring musical.", "stage", ["lady"]), SP("Sofía quiere el papel principal, pero tiene miedo.", "Sofía wants the lead role, but she is scared.", "stage", ["girl"]), SP("Su hermana le dice: «Si no lo intentas, nunca vas a saber.»", "Her sister tells her: \"If you don't try, you'll never know.\"", "bedroom", ["girl2", "girl"]), SP("Sofía canta su canción frente a la directora.", "Sofía sings her song in front of the director.", "stage", ["girl", "lady"]), SP("La semana siguiente, ve la lista. ¡Su nombre está primero!", "The next week, she sees the list. Her name is first!", "school", ["girl"]), SP("Sofía aprendió que el valor es hacer algo con miedo.", "Sofía learned that courage is doing something while scared.", "stage", ["girl"])],
+    words: { audiciones: "auditions", musical: "musical", primavera: "spring", papel: "role", principal: "main", miedo: "fear", intentas: "you try", saber: "know", frente: "in front", directora: "director", siguiente: "next", lista: "list", "aprendió": "learned", valor: "courage" },
+    questions: [{ q: "¿Qué papel quiere Sofía?", options: ["El papel principal", "Ningún papel", "El papel de árbol"], answer: "El papel principal" }, { q: "¿Qué le dice su hermana?", options: ["Si no lo intentas, nunca vas a saber", "No vayas", "Canta mañana"], answer: "Si no lo intentas, nunca vas a saber" }, { q: "¿Qué aprendió Sofía?", options: ["Que el valor es hacer algo con miedo", "Que cantar es aburrido", "Que no le gusta el teatro"], answer: "Que el valor es hacer algo con miedo" }] },
+  { id: "abuelo-historia", level: "kids", min: 92, title: "Cuando el abuelo era niño", title_en: "When Grandpa was a boy",
+    pages: [SP("El abuelo nos cuenta historias después de la cena.", "Grandpa tells us stories after dinner.", "kitchen", ["dad", "girl"]), SP("«Cuando yo era niño, no había teléfonos celulares.»", "\"When I was a boy, there were no cell phones.\"", "kitchen", ["dad"]), SP("«Jugábamos en la calle hasta que se ponía el sol.»", "\"We played in the street until the sun went down.\"", "park", ["boy", "friend"]), SP("«Un día, mi hermano y yo encontramos un gatito.»", "\"One day, my brother and I found a kitten.\"", "park", ["boy", "cat"]), SP("«Lo llamamos Bigotes, y vivió con nosotros quince años.»", "\"We named him Whiskers, and he lived with us fifteen years.\"", "kitchen", ["cat"]), SP("Nos encantan las historias del abuelo.", "We love Grandpa's stories.", "kitchen", ["girl", "girl2"])],
+    words: { abuelo: "grandpa", cuenta: "tells", historias: "stories", era: "was", "había": "there were", celulares: "cell phones", "jugábamos": "we played", calle: "street", "ponía": "went down (sun)", encontramos: "we found", gatito: "kitten", llamamos: "we named", bigotes: "whiskers", "vivió": "lived" },
+    questions: [{ q: "¿Qué no había cuando el abuelo era niño?", options: ["Teléfonos celulares", "Calles", "Gatos"], answer: "Teléfonos celulares" }, { q: "¿Qué encontraron un día?", options: ["Un gatito", "Un perro", "Un pájaro"], answer: "Un gatito" }, { q: "¿Cuántos años vivió Bigotes con ellos?", options: ["Quince años", "Dos años", "Cien años"], answer: "Quince años" }] },
+  { id: "mercado-ropa", level: "kids", min: 100, title: "El vestido perfecto", title_en: "The perfect dress",
+    pages: [SP("Elena necesita un vestido para la fiesta de su prima.", "Elena needs a dress for her cousin's party.", "market", ["girl"]), SP("En la tienda se prueba un vestido rojo. Le queda grande.", "At the store she tries on a red dress. It's too big on her.", "market", ["girl"]), SP("Se prueba uno verde. Le queda pequeño.", "She tries on a green one. It's too small on her.", "market", ["girl"]), SP("La vendedora le trae uno azul. «¿Te lo quieres probar?»", "The saleswoman brings her a blue one. \"Do you want to try it on?\"", "market", ["lady", "girl"]), SP("¡Le queda perfecto! «Me lo llevo», dice Elena.", "It fits her perfectly! \"I'll take it,\" says Elena.", "market", ["girl"]), SP("En la fiesta, todos le dicen: «¡Qué bonito vestido!»", "At the party, everyone tells her: \"What a pretty dress!\"", "kitchen", ["girl", "girl2"])],
+    words: { necesita: "needs", vestido: "dress", prima: "cousin (girl)", prueba: "tries on", queda: "fits", grande: "big", "pequeño": "small", vendedora: "saleswoman", trae: "brings", probar: "try on", perfecto: "perfectly", llevo: "I take", bonito: "pretty" },
+    questions: [{ q: "¿Para qué necesita el vestido?", options: ["Para la fiesta de su prima", "Para la escuela", "Para dormir"], answer: "Para la fiesta de su prima" }, { q: "¿Cómo le queda el vestido verde?", options: ["Pequeño", "Grande", "Perfecto"], answer: "Pequeño" }, { q: "¿De qué color es el vestido perfecto?", options: ["Azul", "Rojo", "Verde"], answer: "Azul" }] },
+  { id: "voluntarias", level: "kids", min: 108, title: "Las voluntarias", title_en: "The volunteers",
+    pages: [SP("El sábado pasado, la iglesia necesitaba voluntarios.", "Last Saturday, the church needed volunteers.", "kitchen", ["lady"]), SP("Mi hermana y yo fuimos a ayudar a preparar comida.", "My sister and I went to help prepare food.", "kitchen", ["girl", "girl2"]), SP("Lavamos verduras, hicimos sándwiches y pusimos las mesas.", "We washed vegetables, made sandwiches and set the tables.", "kitchen", ["girl", "girl2"]), SP("Llegaron muchas familias. Algunas no hablaban inglés.", "Many families arrived. Some didn't speak English.", "kitchen", ["lady", "dad"]), SP("¡Pudimos ayudarlas en español!", "We were able to help them in Spanish!", "kitchen", ["girl", "girl2", "lady"]), SP("Fue un día muy especial.", "It was a very special day.", "kitchen", ["girl", "girl2"])],
+    words: { iglesia: "church", necesitaba: "needed", voluntarios: "volunteers", fuimos: "we went", preparar: "prepare", comida: "food", lavamos: "we washed", verduras: "vegetables", hicimos: "we made", pusimos: "we set", llegaron: "arrived", algunas: "some", "hablaban": "spoke", pudimos: "we were able", ayudarlas: "help them", especial: "special" },
+    questions: [{ q: "¿Quién necesitaba voluntarios?", options: ["La iglesia", "La escuela", "El zoológico"], answer: "La iglesia" }, { q: "¿Qué hicieron las hermanas?", options: ["Prepararon comida", "Cantaron", "Durmieron"], answer: "Prepararon comida" }, { q: "¿En qué idioma ayudaron?", options: ["En español", "En japonés", "En coreano"], answer: "En español" }] },
+  { id: "diario", level: "kids", min: 116, title: "Mi diario en español", title_en: "My diary in Spanish",
+    pages: [SP("Hace cinco meses, no sabía decir casi nada en español.", "Five months ago, I could hardly say anything in Spanish.", "bedroom", ["girl"]), SP("Al principio, las palabras me parecían muy difíciles.", "At first, the words seemed very hard to me.", "bedroom", ["girl"]), SP("Pero practiqué un poco cada día, con mi familia.", "But I practiced a little every day, with my family.", "kitchen", ["girl", "mom", "dad"]), SP("Ahora puedo hablar con mi mamá, leer cuentos y cantar canciones.", "Now I can talk with my mom, read stories and sing songs.", "piano", ["girl", "mom"]), SP("Mañana voy a escribir otra página, en español, por supuesto.", "Tomorrow I'm going to write another page, in Spanish, of course.", "bedroom", ["girl"]), SP("Estoy muy orgullosa de mí.", "I'm very proud of myself.", "bedroom", ["girl"])],
+    words: { meses: "months", "sabía": "knew how", casi: "almost", nada: "nothing", principio: "beginning", "parecían": "seemed", "difíciles": "hard", "practiqué": "I practiced", ahora: "now", puedo: "I can", escribir: "write", "página": "page", supuesto: "(por supuesto = of course)", orgullosa: "proud" },
+    questions: [{ q: "¿Hace cuánto tiempo empezó?", options: ["Cinco meses", "Cinco años", "Cinco días"], answer: "Cinco meses" }, { q: "¿Con quién practicó?", options: ["Con su familia", "Sola en la escuela", "Con un robot"], answer: "Con su familia" }, { q: "¿Cómo se siente al final?", options: ["Muy orgullosa", "Triste", "Aburrida"], answer: "Muy orgullosa" }] },
+  { id: "tormenta", level: "kids", min: 122, title: "La tormenta", title_en: "The storm",
+    pages: [SP("Anoche hubo una tormenta muy fuerte.", "Last night there was a very strong storm.", "rain", []), SP("Se fue la luz y la casa estaba oscura.", "The power went out and the house was dark.", "night", ["girl", "girl2", "boy"]), SP("Liam tenía miedo, así que Papá encendió unas velas.", "Liam was scared, so Dad lit some candles.", "night", ["dad", "boy"]), SP("Mamá contó historias de cuando ella era niña.", "Mom told stories from when she was a girl.", "night", ["mom", "boy", "girl"]), SP("Luego cantamos todas las canciones que sabíamos en español.", "Then we sang all the songs we knew in Spanish.", "night", ["mom", "dad", "girl", "girl2", "boy"]), SP("Cuando volvió la luz, ¡nadie quería parar de cantar!", "When the power came back, nobody wanted to stop singing!", "kitchen", ["girl", "girl2", "boy"])],
+    words: { anoche: "last night", hubo: "there was", tormenta: "storm", fuerte: "strong", fue: "went (se fue la luz = the power went out)", luz: "light / power", oscura: "dark", miedo: "fear", "encendió": "lit", velas: "candles", "contó": "told", luego: "then", "sabíamos": "we knew", "volvió": "came back", nadie: "nobody", "quería": "wanted", parar: "stop" },
+    questions: [{ q: "¿Qué pasó anoche?", options: ["Hubo una tormenta", "Hubo una fiesta", "Nevó"], answer: "Hubo una tormenta" }, { q: "¿Qué encendió Papá?", options: ["Unas velas", "La televisión", "El horno"], answer: "Unas velas" }, { q: "¿Qué hicieron todos juntos?", options: ["Cantaron canciones en español", "Durmieron", "Vieron una película"], answer: "Cantaron canciones en español" }] },
+  // ---- v14: more stories for the whole family ----
+  { id: "manana-ocupada", level: "all", min: 3, title: "Una mañana ocupada", title_en: "A busy morning",
+    pages: [SP("Son las siete de la mañana.", "It's seven in the morning.", "kitchen", []), SP("Papá prepara café. Mamá prepara el desayuno.", "Dad makes coffee. Mom makes breakfast.", "kitchen", ["dad", "mom"]), SP("Las niñas buscan sus libros.", "The girls look for their books.", "bedroom", ["girl", "girl2"]), SP("Liam busca su gorra.", "Liam looks for his cap.", "bedroom", ["boy"]), SP("«¡Vamos! ¡Es tarde!», dice Papá.", "\"Let's go! It's late!\" says Dad.", "kitchen", ["dad"]), SP("Todos dicen: «¡Buenos días!»", "Everyone says: \"Good morning!\"", "kitchen", ["mom", "dad", "girl", "boy"])],
+    words: { siete: "seven", "mañana": "morning", prepara: "makes", "café": "coffee", desayuno: "breakfast", "niñas": "girls", buscan: "look for", libros: "books", gorra: "cap", vamos: "let's go", tarde: "late" },
+    questions: [{ q: "¿Qué hora es?", options: ["Las siete", "Las nueve", "Las doce"], answer: "Las siete" }, { q: "¿Qué busca Liam?", options: ["Su gorra", "Su libro", "Su perro"], answer: "Su gorra" }, { q: "¿Qué dice Papá?", options: ["¡Es tarde!", "¡Buenas noches!", "¡Qué rico!"], answer: "¡Es tarde!" }] },
+  { id: "parque-domingo", level: "all", min: 12, title: "El domingo en el parque", title_en: "Sunday at the park",
+    pages: [SP("El domingo hace sol.", "On Sunday it's sunny.", "park", []), SP("La familia va al parque con una canasta de comida.", "The family goes to the park with a basket of food.", "park", ["mom", "dad", "girl", "boy"]), SP("Los niños juegan con una pelota.", "The kids play with a ball.", "park", ["girl", "boy"]), SP("Mamá y Papá hablan debajo de un árbol.", "Mom and Dad talk under a tree.", "park", ["mom", "dad"]), SP("Comen sándwiches y fruta.", "They eat sandwiches and fruit.", "park", ["mom", "girl", "boy"]), SP("«¡Qué bonito día!», dice Mamá.", "\"What a beautiful day!\" says Mom.", "park", ["mom"])],
+    words: { domingo: "Sunday", hace: "it is (weather)", sol: "sun", parque: "park", canasta: "basket", comida: "food", juegan: "play", pelota: "ball", hablan: "talk", debajo: "under", "árbol": "tree", comen: "eat", fruta: "fruit" },
+    questions: [{ q: "¿Qué tiempo hace?", options: ["Hace sol", "Llueve", "Nieva"], answer: "Hace sol" }, { q: "¿Con qué juegan los niños?", options: ["Con una pelota", "Con un perro", "Con un piano"], answer: "Con una pelota" }, { q: "¿Qué comen?", options: ["Sándwiches y fruta", "Pizza", "Sopa"], answer: "Sándwiches y fruta" }] },
+  { id: "noche-pelicula", level: "all", min: 27, title: "Noche de película", title_en: "Movie night",
+    pages: [SP("Los viernes hay noche de película.", "Fridays are movie night.", "bedroom", ["mom", "dad", "girl", "boy"]), SP("Hoy cada persona quiere una película diferente.", "Today each person wants a different movie.", "bedroom", ["girl", "girl2", "boy"]), SP("Liam quiere una de dinosaurios. Las niñas quieren un musical.", "Liam wants one about dinosaurs. The girls want a musical.", "bedroom", ["boy", "girl", "girl2"]), SP("Papá tiene una solución: votamos.", "Dad has a solution: we vote.", "bedroom", ["dad"]), SP("¡Gana el musical! Pero lo vemos en español.", "The musical wins! But we watch it in Spanish.", "bedroom", ["girl", "girl2"]), SP("Al final, Liam canta más fuerte que todos.", "In the end, Liam sings louder than everyone.", "bedroom", ["boy"])],
+    words: { viernes: "Fridays", "película": "movie", cada: "each", persona: "person", diferente: "different", dinosaurios: "dinosaurs", "solución": "solution", votamos: "we vote", gana: "wins", vemos: "we watch", canta: "sings", fuerte: "loud" },
+    questions: [{ q: "¿Qué día es la noche de película?", options: ["El viernes", "El lunes", "El domingo"], answer: "El viernes" }, { q: "¿Qué película gana?", options: ["El musical", "La de dinosaurios", "Ninguna"], answer: "El musical" }, { q: "¿Quién canta más fuerte?", options: ["Liam", "Papá", "Mamá"], answer: "Liam" }] },
+  { id: "dia-enfermo", level: "all", min: 47, title: "Un día en cama", title_en: "A day in bed",
+    pages: [SP("Clara se despertó con fiebre.", "Clara woke up with a fever.", "bedroom", ["girl2"]), SP("Le dolían la cabeza y la garganta.", "Her head and throat hurt.", "bedroom", ["girl2"]), SP("Mamá le dio medicina y un té con miel.", "Mom gave her medicine and tea with honey.", "bedroom", ["mom", "girl2"]), SP("Su hermana le leyó un cuento en español.", "Her sister read her a story in Spanish.", "bedroom", ["girl", "girl2"]), SP("Liam le hizo un dibujo de un dinosaurio con una curita.", "Liam drew her a dinosaur with a bandage.", "bedroom", ["boy"]), SP("Al día siguiente, Clara se sentía mucho mejor.", "The next day, Clara felt much better.", "kitchen", ["girl2"])],
+    words: { "despertó": "woke up", fiebre: "fever", "dolían": "hurt", cabeza: "head", garganta: "throat", "dio": "gave", medicina: "medicine", "té": "tea", miel: "honey", "leyó": "read", dibujo: "drawing", curita: "bandage", siguiente: "next", "sentía": "felt", mejor: "better" },
+    questions: [{ q: "¿Qué tenía Clara?", options: ["Fiebre", "Hambre", "Frío"], answer: "Fiebre" }, { q: "¿Qué le dio Mamá?", options: ["Medicina y té con miel", "Un pastel", "Un regalo"], answer: "Medicina y té con miel" }, { q: "¿Qué dibujó Liam?", options: ["Un dinosaurio con una curita", "Un gato", "Una casa"], answer: "Un dinosaurio con una curita" }] },
+  { id: "huerto", level: "all", min: 60, title: "El huerto de la familia", title_en: "The family vegetable garden",
+    pages: [SP("En marzo, la familia empezó un huerto.", "In March, the family started a vegetable garden.", "garden", ["dad", "girl", "boy"]), SP("Papá cavó la tierra y los niños pusieron las semillas.", "Dad dug the soil and the kids put in the seeds.", "garden", ["dad", "girl", "boy"]), SP("Cada mañana, Liam regaba las plantas.", "Every morning, Liam watered the plants.", "garden", ["boy"]), SP("Primero salieron unas hojitas verdes.", "First some little green leaves came up.", "garden", []), SP("Después de dos meses, ¡tenían tomates rojos!", "After two months, they had red tomatoes!", "garden", ["girl", "boy"]), SP("Mamá hizo una salsa deliciosa con los tomates del huerto.", "Mom made a delicious salsa with the garden tomatoes.", "kitchen", ["mom"])],
+    words: { marzo: "March", "empezó": "started", huerto: "vegetable garden", "cavó": "dug", tierra: "soil", pusieron: "put", semillas: "seeds", regaba: "watered", primero: "first", salieron: "came up", hojitas: "little leaves", verdes: "green", "tenían": "they had", tomates: "tomatoes", salsa: "salsa" },
+    questions: [{ q: "¿Qué empezó la familia?", options: ["Un huerto", "Un restaurante", "Una banda"], answer: "Un huerto" }, { q: "¿Quién regaba las plantas?", options: ["Liam", "Mamá", "La abuela"], answer: "Liam" }, { q: "¿Qué hizo Mamá con los tomates?", options: ["Una salsa", "Un pastel", "Un jugo"], answer: "Una salsa" }] },
+  { id: "concierto-familia", level: "all", min: 72, title: "El concierto en casa", title_en: "The home concert",
+    pages: [SP("Para el cumpleaños de Mamá, los niños preparan una sorpresa.", "For Mom's birthday, the kids prepare a surprise.", "piano", ["girl", "girl2", "boy"]), SP("Una hermana toca el piano y la otra canta.", "One sister plays the piano and the other sings.", "piano", ["girl", "girl2"]), SP("Liam toca la pandereta. ¡Muy fuerte!", "Liam plays the tambourine. Very loud!", "piano", ["boy"]), SP("Papá hace las invitaciones: «Concierto a las seis».", "Dad makes the invitations: \"Concert at six.\"", "kitchen", ["dad"]), SP("Cantan una canción en español que Mamá cantaba de niña.", "They sing a song in Spanish that Mom sang as a girl.", "piano", ["girl", "girl2", "boy"]), SP("Mamá llora de felicidad. «¡Es el mejor regalo!»", "Mom cries with happiness. \"It's the best gift!\"", "piano", ["mom"])],
+    words: { preparan: "prepare", sorpresa: "surprise", toca: "plays", otra: "other", canta: "sings", pandereta: "tambourine", fuerte: "loud", invitaciones: "invitations", concierto: "concert", seis: "six", cantaba: "used to sing", llora: "cries", felicidad: "happiness", regalo: "gift" },
+    questions: [{ q: "¿Para quién es la sorpresa?", options: ["Para Mamá", "Para Papá", "Para la maestra"], answer: "Para Mamá" }, { q: "¿Qué toca Liam?", options: ["La pandereta", "El piano", "La guitarra"], answer: "La pandereta" }, { q: "¿Qué dice Mamá?", options: ["¡Es el mejor regalo!", "¡Qué ruido!", "¡A dormir!"], answer: "¡Es el mejor regalo!" }] },
+  { id: "partido-liam", level: "all", min: 88, title: "El primer partido de Liam", title_en: "Liam's first game",
+    pages: [SP("Hoy es el primer partido de béisbol de Liam.", "Today is Liam's first baseball game.", "field", ["boy"]), SP("Toda la familia está en las gradas con carteles.", "The whole family is in the stands with signs.", "field", ["mom", "dad", "girl", "girl2"]), SP("Liam batea y falla. Batea otra vez y falla.", "Liam swings and misses. He swings again and misses.", "field", ["boy"]), SP("Sus hermanas gritan: «¡Tú puedes, Liam!»", "His sisters shout: \"You can do it, Liam!\"", "field", ["girl", "girl2"]), SP("¡Pum! La pelota vuela por el campo.", "Boom! The ball flies across the field.", "field", ["boy"]), SP("Liam corre a primera base y sonríe más que nunca.", "Liam runs to first base and smiles more than ever.", "field", ["boy", "dad"])],
+    words: { primer: "first", partido: "game", gradas: "stands", carteles: "signs", batea: "swings / bats", falla: "misses", gritan: "shout", puedes: "can", vuela: "flies", campo: "field", primera: "first", "sonríe": "smiles", nunca: "ever / never" },
+    questions: [{ q: "¿Dónde está la familia?", options: ["En las gradas", "En casa", "En la escuela"], answer: "En las gradas" }, { q: "¿Qué gritan sus hermanas?", options: ["¡Tú puedes, Liam!", "¡Vámonos!", "¡Silencio!"], answer: "¡Tú puedes, Liam!" }, { q: "¿A dónde corre Liam?", options: ["A primera base", "A casa", "Al carro"], answer: "A primera base" }] },
+  { id: "cena-espanol", level: "all", min: 98, title: "La regla de la cena", title_en: "The dinner rule",
+    pages: [SP("En nuestra casa hay una regla nueva.", "In our house there is a new rule.", "kitchen", ["mom", "dad"]), SP("Durante la cena, solo hablamos español.", "During dinner, we only speak Spanish.", "kitchen", ["mom", "dad", "girl", "boy"]), SP("Si alguien habla inglés, tiene que lavar los platos.", "If someone speaks English, they have to wash the dishes.", "kitchen", ["girl2"]), SP("La primera semana, Papá lavó los platos tres veces.", "The first week, Dad washed the dishes three times.", "kitchen", ["dad"]), SP("Ahora Papá habla más español que nadie.", "Now Dad speaks more Spanish than anyone.", "kitchen", ["dad"]), SP("Y los platos los lava… ¡el que olvida la regla!", "And the dishes are washed by… whoever forgets the rule!", "kitchen", ["girl", "boy", "girl2"])],
+    words: { regla: "rule", durante: "during", solo: "only", alguien: "someone", "inglés": "English", tiene: "has (tiene que = has to)", lavar: "wash", platos: "dishes", primera: "first", "lavó": "washed", veces: "times", nadie: "anyone", olvida: "forgets" },
+    questions: [{ q: "¿Cuál es la regla?", options: ["Solo español en la cena", "No comer postre", "Dormir temprano"], answer: "Solo español en la cena" }, { q: "¿Qué pasa si alguien habla inglés?", options: ["Lava los platos", "Canta una canción", "Se va a dormir"], answer: "Lava los platos" }, { q: "¿Quién habla más español ahora?", options: ["Papá", "Liam", "El perro"], answer: "Papá" }] },
+  { id: "carta-futuro", level: "all", min: 112, title: "Una carta al futuro", title_en: "A letter to the future",
+    pages: [SP("Mamá nos pidió escribir una carta para leer en diez años.", "Mom asked us to write a letter to read in ten years.", "kitchen", ["mom"]), SP("Escribí: «Hoy tengo diez años y me encanta el ballet.»", "I wrote: \"Today I'm ten years old and I love ballet.\"", "bedroom", ["girl"]), SP("«Mi mejor amiga se llama Valentina y mi comida favorita son los tacos.»", "\"My best friend's name is Valentina and my favorite food is tacos.\"", "bedroom", ["girl"]), SP("«Espero que en el futuro todavía hable español con mi familia.»", "\"I hope that in the future I still speak Spanish with my family.\"", "bedroom", ["girl"]), SP("Guardamos las cartas en una caja de metal.", "We put the letters away in a metal box.", "kitchen", ["mom", "girl", "boy"]), SP("¿Qué escribirías tú en tu carta?", "What would you write in your letter?", "kitchen", [])],
+    words: { "pidió": "asked", escribir: "write", carta: "letter", "escribí": "I wrote", mejor: "best", favorita: "favorite", espero: "I hope", futuro: "future", "todavía": "still", hable: "speak", guardamos: "we put away", caja: "box", metal: "metal", "escribirías": "would you write" },
+    questions: [{ q: "¿Cuándo van a leer la carta?", options: ["En diez años", "Mañana", "En un mes"], answer: "En diez años" }, { q: "¿Qué le encanta a la niña?", options: ["El ballet", "El béisbol", "Nadar"], answer: "El ballet" }, { q: "¿Dónde guardan las cartas?", options: ["En una caja de metal", "En el refrigerador", "En la escuela"], answer: "En una caja de metal" }] },
+  { id: "graduacion-familia", level: "all", min: 124, title: "¡Lo logramos!", title_en: "We did it!",
+    pages: [SP("Hace unos meses, solo Mamá hablaba español en casa.", "A few months ago, only Mom spoke Spanish at home.", "kitchen", ["mom"]), SP("Papá practicaba en el carro. Las niñas, en el piano. Liam, en el estadio.", "Dad practiced in the car. The girls, at the piano. Liam, at the ballpark.", "field", ["dad", "girl", "boy"]), SP("Hubo días difíciles y días muy divertidos.", "There were hard days and very fun days.", "kitchen", ["girl", "girl2"]), SP("Esta noche, la familia tiene una cena especial.", "Tonight, the family has a special dinner.", "kitchen", ["mom", "dad", "girl", "girl2", "boy"]), SP("Nadie habla inglés. Todos hablan, se ríen y cuentan historias en español.", "Nobody speaks English. Everyone talks, laughs and tells stories in Spanish.", "kitchen", ["mom", "dad", "girl", "girl2", "boy"]), SP("Mamá levanta su vaso: «¡Por mi familia! ¡Lo logramos!»", "Mom raises her glass: \"To my family! We did it!\"", "kitchen", ["mom"])],
+    words: { meses: "months", "hablaba": "spoke", practicaba: "practiced", carro: "car", estadio: "ballpark", hubo: "there were", "difíciles": "hard", divertidos: "fun", especial: "special", nadie: "nobody", "ríen": "laugh", cuentan: "tell", levanta: "raises", vaso: "glass", logramos: "we did it / we achieved it" },
+    questions: [{ q: "¿Quién hablaba español al principio?", options: ["Solo Mamá", "Solo Liam", "Nadie"], answer: "Solo Mamá" }, { q: "¿Dónde practicaba Papá?", options: ["En el carro", "En el piano", "En la escuela"], answer: "En el carro" }, { q: "¿Qué dice Mamá al final?", options: ["¡Lo logramos!", "¡Buenas noches!", "¡Qué frío!"], answer: "¡Lo logramos!" }] },
 ];
 function storiesFor(profile) {
   const list = profile.level === "k5" ? STORIES.filter((s) => s.level === "k5") : STORIES.filter((s) => s.level === "kids" || s.level === "all");
@@ -5192,7 +5701,8 @@ function Who({ who, x }) {
         <path d="M-18 -12 C-26 -16 -26 -24 -22 -26" {...s("none")} strokeWidth="3" />
       </g>
     );
-    default: return null;
+    case "cat": return <text x={x} y="96" fontSize="44" textAnchor="middle">🐱</text>;
+    default: return typeof who === "string" && who.startsWith("e:") ? <text x={x} y="100" fontSize="46" textAnchor="middle">{who.slice(2)}</text> : null;
   }
 }
 function Scene({ scene, who }) {
@@ -5207,6 +5717,11 @@ function Scene({ scene, who }) {
     market: <><rect width="320" height="180" fill="#FFF3DD" /><rect y="132" width="320" height="48" fill="#E4C9A0" />{Array.from({ length: 8 }, (_, k) => <path key={k} d={`M${k * 40} 20 h40 v22 c-10 10 -30 10 -40 0 z`} fill={k % 2 ? "#fff" : "#E0453A"} />)}<rect x="30" y="100" width="260" height="34" fill="#B88A5A" stroke={NAVY} strokeWidth="2" />{Array.from({ length: 12 }, (_, k) => <circle key={k} cx={46 + k * 21} cy="96" r="9" fill={k % 3 === 0 ? "#E0453A" : k % 3 === 1 ? "#F2A21B" : "#7ED6A0"} stroke={NAVY} strokeWidth="1.5" />)}</>,
     workshop: <><rect width="320" height="180" fill="#DDE5EE" /><rect y="130" width="320" height="50" fill="#9AA8B8" />{[[60, 40, 16], [96, 56, 10], [260, 46, 20]].map(([x, y, r], k) => <circle key={k} cx={x} cy={y} r={r} fill="none" stroke="#7C8DA3" strokeWidth="6" strokeDasharray="5 4" />)}</>,
     rain: <><rect width="320" height="180" fill="#C9D3DE" /><rect x="40" y="18" width="240" height="110" rx="8" fill="#8FA3B8" stroke="#fff" strokeWidth="6" />{Array.from({ length: 18 }, (_, k) => <line key={k} x1={56 + (k % 9) * 26} y1={30 + Math.floor(k / 9) * 46} x2={50 + (k % 9) * 26} y2={50 + Math.floor(k / 9) * 46} stroke="#E8F1FA" strokeWidth="3" strokeLinecap="round" />)}<rect y="128" width="320" height="52" fill="#CDB7A0" /></>,
+    school: <><rect width="320" height="180" fill="#EAF2E3" /><rect y="132" width="320" height="48" fill="#C9A27A" /><rect x="70" y="18" width="180" height="70" rx="4" fill="#2F5D46" stroke="#8A6A45" strokeWidth="5" /><path d="M90 40 h50 M90 54 h80 M90 68 h36" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".8" /><circle cx="286" cy="36" r="14" fill="#fff" stroke={NAVY} strokeWidth="2" /><path d="M286 36 V28 M286 36 L292 39" stroke={NAVY} strokeWidth="2" strokeLinecap="round" /></>,
+    zoo: <><rect width="320" height="180" fill="#CFEAF7" /><rect y="116" width="320" height="64" fill="#A8D68A" /><circle cx="44" cy="40" r="16" fill="#FFE27A" /><path d="M250 116 V40 M262 116 V40 M274 116 V40 M286 116 V40 M298 116 V40 M244 44 H304" stroke="#8A6A45" strokeWidth="4" /><rect x="20" y="70" width="10" height="48" fill="#9A6A42" /><circle cx="25" cy="62" r="22" fill="#5FB36B" /><text x="270" y="96" fontSize="26" textAnchor="middle">🦒</text><text x="70" y="140" fontSize="22">🐢</text></>,
+    night: <><rect width="320" height="180" fill="#1C2847" /><circle cx="262" cy="40" r="20" fill="#FFF2B8" /><circle cx="270" cy="34" r="18" fill="#1C2847" />{[[40, 30], [90, 52], [140, 22], [200, 60], [60, 80], [170, 90], [300, 96], [240, 18]].map(([x, y], k) => <circle key={k} cx={x} cy={y} r="2.2" fill="#FFF" />)}<rect y="134" width="320" height="46" fill="#2E3B5E" /></>,
+    snow: <><rect width="320" height="180" fill="#DCE9F5" /><rect y="120" width="320" height="60" fill="#FFFFFF" />{Array.from({ length: 22 }, (_, k) => <circle key={k} cx={(k * 47) % 320} cy={(k * 29) % 115 + 6} r="3" fill="#FFF" stroke="#C5D6E6" strokeWidth="1" />)}<circle cx="270" cy="118" r="16" fill="#FFF" stroke="#C5D6E6" strokeWidth="2" /><circle cx="270" cy="92" r="11" fill="#FFF" stroke="#C5D6E6" strokeWidth="2" /><path d="M270 92 l8 2 l-8 2 z" fill="#F08A3C" /></>,
+    garden: <><rect width="320" height="180" fill="#D9F0FB" /><rect y="122" width="320" height="58" fill="#8FCB76" /><circle cx="280" cy="34" r="16" fill="#FFE27A" /><rect x="30" y="64" width="12" height="60" fill="#9A6A42" /><circle cx="36" cy="56" r="26" fill="#5FB36B" />{[[90, "#F48FB1"], [130, "#FFD54F"], [210, "#F06292"], [250, "#FFB74D"]].map(([x, c], k) => <g key={k}><path d={`M${x} 140 V120`} stroke="#3E8E41" strokeWidth="3" /><circle cx={x} cy="116" r="7" fill={c} /></g>)}</>,
   }[scene] || <rect width="320" height="180" fill="#FFF3DD" />;
   const people = who || [];
   const slots = people.map((_, k) => 160 + (k - (people.length - 1) / 2) * 62);
@@ -5635,6 +6150,219 @@ function HotBanner() {
 }
 
 
+
+// ============================================================
+// v14 CORE: 5-month course pace, checkpoints by date, the daily
+// "Hoy" plan built from each person's placement, undo helpers.
+// ============================================================
+const COURSE_START = "2026-12-07"; // Monday of the first week
+const LESSONS_PER_WEEK = 6; // Sunday is a light day
+function addDays(dateStr, n) { const d = parseLocal(dateStr); d.setDate(d.getDate() + n); return localDate(d); }
+// The date by which lesson n should be done at 6 lessons a week.
+function lessonTargetDate(n) {
+  const k = Math.max(0, n - 1);
+  return addDays(COURSE_START, Math.floor(k / LESSONS_PER_WEEK) * 7 + (k % LESSONS_PER_WEEK));
+}
+const shortDate = (s) => parseLocal(s).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+// A per-day record of what each person did, for the Hoy list.
+const DAYLOG_KEEP = 21;
+function markDay(p, key, on = true) {
+  const t = todayStr();
+  const log = { ...(p.daylog || {}) };
+  const day = { ...(log[t] || {}) };
+  const off = { ...(day.off || {}) };
+  if (on) { day[key] = 1; delete off[key]; } else delete day[key];
+  day.off = off;
+  log[t] = day;
+  const ks = Object.keys(log).sort();
+  while (ks.length > DAYLOG_KEEP) delete log[ks.shift()];
+  return { ...p, daylog: log };
+}
+function setOff(p, key, on) {
+  const t = todayStr();
+  const log = { ...(p.daylog || {}) };
+  const day = { ...(log[t] || {}) };
+  const off = { ...(day.off || {}) };
+  if (on) off[key] = 1; else delete off[key];
+  day.off = off;
+  log[t] = day;
+  return { ...p, daylog: log };
+}
+const dayRec = (p, date) => ((p.daylog || {})[date || todayStr()]) || {};
+
+// Undo today's mission: take back exactly the XP it gave.
+const MISSION_XP_DEFAULT = 40;
+function undoMission(prev, fallbackXp) {
+  const t = todayStr();
+  const m = prev.missions || {};
+  if (!m[t]) return prev;
+  const xp = typeof m[t] === "number" ? m[t] : fallbackXp || MISSION_XP_DEFAULT;
+  const missions = { ...m }; delete missions[t];
+  const xpLog = { ...(prev.xpLog || {}) };
+  xpLog[t] = Math.max(0, (xpLog[t] || 0) - xp);
+  return { ...prev, missions, xpLog, xp: Math.max(0, (prev.xp || 0) - xp) };
+}
+
+// The next story to read: the first unlocked one not read yet.
+function storyOfDay(profile, progress) {
+  const read = progress.stories || {};
+  return storiesFor(profile).find((s) => storyUnlocked(s, progress) && !read[s.id]) || null;
+}
+
+// What each person should do today, built from their placement.
+function weakKeys(placement) {
+  if (!placement) return [];
+  try { return readSkills(placement).focus.map((f) => f.key); } catch (e) { return []; }
+}
+const OFFLINE_ITEM = {
+  papa: { id: "m_drive", icon: "🚗", title: "Podcast o música en español", sub: "On the drive or while you work" },
+  k5: { id: "m_bedtime", icon: "🌙", title: "Mamá en español a la hora de dormir", sub: "5 minutes, Spanish only" },
+  kids: { id: "m_show", icon: "📺", title: "Un programa en español", sub: "One show or movie with Spanish audio" },
+};
+function offlineFor(profile) { return profile.id === "papa" ? OFFLINE_ITEM.papa : profile.level === "k5" ? OFFLINE_ITEM.k5 : OFFLINE_ITEM.kids; }
+function dailyPlan(profile, progress, ctx) {
+  const date = (ctx && ctx.date) || todayStr();
+  const placement = ctx && ctx.placement;
+  const isK5 = profile.level === "k5";
+  if (!placement) {
+    return [{ id: "placement", icon: "📝", title: "Prueba de nivel", sub: isK5 ? "3 minutes with Mamá or Papá. Lessons open after this." : "5 minutes. Your lessons open after this.", freq: "Primero", action: "placement", auto: true, done: false }];
+  }
+  const rec = dayRec(progress, date);
+  const off = rec.off || {};
+  const weak = weakKeys(placement);
+  const sunday = parseLocal(date).getDay() === 0;
+  const idx = Math.max(0, daysBetween(COURSE_START, date) || 0);
+  const even = idx % 2 === 0;
+  const doneDays = doneDaySet(progress).size;
+  const next = nextDayFor(progress);
+  const srs = (ctx && ctx.srsCount) || 0;
+  const items = [];
+  const add = (it) => items.push({ ...it, done: !!it.done && !off[it.id] });
+  add({ id: "mission", icon: "🎙", title: isK5 ? "¡Al bat! Misión" : "Misión del día", sub: isK5 ? "1 minute with Mamá or Papá" : "2 minutes. Say 3 phrases out loud.", freq: "Diario", action: "mission", auto: true, done: !!(progress.missions || {})[date] });
+  const lessonDone = ((progress.lessonLog || {})[date] || 0) > 0;
+  if (!sunday && (next <= TOTAL_DAYS || lessonDone)) {
+    const topic = TOPICS[Math.min(TOPICS.length - 1, Math.floor((next - 1) / 5))];
+    add({ id: "lesson", icon: isK5 ? "⚾" : "📘", title: lessonDone ? "Lección de hoy" : `Lección ${next}`, sub: lessonDone ? "Done. Another one is optional." : (topic ? topic.title : ""), freq: "Lun a sáb", action: "lesson", auto: true, done: lessonDone });
+  } else if (sunday && doneDays > 0) {
+    add({ id: "practice", icon: "🔁", title: "Repaso del domingo", sub: "A light review of the week", freq: "Domingo", action: "practice", auto: true, done: !!rec.practice });
+  }
+  const sod = storyOfDay(profile, progress);
+  add({ id: "story", icon: "📖", title: "Cuento del día", sub: sod ? sod.title : tutorReady() ? "A brand-new story from the tutor" : "Read your favorite again", freq: "Diario", action: "story", auto: true, done: !!rec.story, weak: weak.includes("listening") || weak.includes("reading") });
+  if (!sunday && doneDays > 0 && (srs > 0 || weak.includes("vocab") || rec.practice)) {
+    add({ id: "practice", icon: "🎯", title: srs > 0 ? `Práctica · ${srs}` : "Práctica", sub: srs > 0 ? `${srs} weak ${srs === 1 ? "word" : "words"} to fix` : "Words are your focus", freq: srs > 0 ? "Hoy toca" : "Diario", action: "practice", auto: true, done: !!rec.practice, weak: weak.includes("vocab") });
+  }
+  if (isK5) add({ id: "robo", icon: "🤖", title: "Robo-Amigos", sub: "5 minutes of the robot game", freq: "Diario", action: "robo", auto: true, done: !!rec.robo });
+  if (tutorReady()) {
+    const daily = weak.includes("speaking") || sunday;
+    if (daily || even) add({ id: "conversa", icon: "💬", title: isK5 ? "Habla con Robo" : "Conversa", sub: isK5 ? "A short chat with Robo" : "5 minutes chatting with the tutor", freq: daily ? (sunday ? "Domingo" : "Diario") : "Cada 2 días", action: "conversa", auto: true, done: !!rec.conversa, weak: weak.includes("speaking") });
+  }
+  if (VOICE.ready) {
+    const daily = weak.includes("speaking") || weak.includes("listening");
+    if (daily || !even) add({ id: "sounds", icon: "🔊", title: "Mis sonidos", sub: "Pronunciation coach", freq: daily ? "Diario" : "Cada 2 días", action: "sounds", auto: true, done: !!rec.sounds, weak: daily });
+  }
+  const dn = ((ctx && ctx.dinner) || {})[date] || {};
+  add({ id: "dinner", icon: "🍽️", title: "Frase de la cena", sub: "Say tonight's phrase at dinner", freq: "Diario", action: "dinner", auto: true, done: !!dn[profile.id] });
+  const o = offlineFor(profile);
+  add({ ...o, freq: "Diario", action: "manual", auto: false, done: !!rec[o.id] });
+  return items;
+}
+// The same rules, written out for Mi plan.
+function weeklySchedule(profile, placement) {
+  const weak = weakKeys(placement);
+  const isK5 = profile.level === "k5";
+  const daily = [isK5 ? "🎙 ¡Al bat! Misión, 1 minute" : "🎙 Misión del día, 2 minutes", isK5 ? "⚾ One short lesson (Monday to Saturday)" : "📘 One lesson, 12 to 15 minutes (Monday to Saturday)", "📖 Cuento del día", "🍽️ Frase de la cena", offlineFor(profile).icon + " " + offlineFor(profile).title];
+  if (isK5) daily.push("🤖 Robo-Amigos, 5 minutes");
+  const other = [];
+  const why = [];
+  if (tutorReady()) { if (weak.includes("speaking")) { daily.push("💬 Conversa"); why.push("Speaking is a focus, so Conversa is every day."); } else other.push("💬 Conversa"); }
+  if (VOICE.ready) { if (weak.includes("speaking") || weak.includes("listening")) { daily.push("🔊 Mis sonidos"); why.push("Mis sonidos is every day to train your ear and pronunciation."); } else other.push("🔊 Mis sonidos"); }
+  if (weak.includes("vocab")) { daily.push("🎯 Práctica"); why.push("Words are a focus, so Práctica is every day."); }
+  if (weak.includes("listening") || weak.includes("reading")) why.push("Read the Cuento del día out loud and tap 🔊 before reading.");
+  if (weak.includes("grammar")) why.push("Grammar is a focus: read La Regla twice before each lesson.");
+  return {
+    daily, other,
+    sunday: [isK5 ? "🎙 ¡Al bat! Misión" : "🎙 Misión del día", "🔁 Repaso del domingo (no new lesson)", "📖 Cuento del día", ...(tutorReady() ? ["💬 Conversa"] : []), "🍽️ Frase de la cena", offlineFor(profile).icon + " " + offlineFor(profile).title],
+    whenNeeded: ["🎯 Práctica when weak words show up"],
+    why,
+  };
+}
+
+
+// ---------- v14: Hoy, the daily checklist. Tap opens the activity; it checks itself off. ----------
+function HoyList({ items, onAction, onUncheck, onCheck, accent, kid }) {
+  const [menu, setMenu] = useState(null);
+  const done = items.filter((i) => i.done).length;
+  const all = items.length;
+  const pct = all ? Math.round((done / all) * 100) : 0;
+  const tap = (it) => {
+    if (it.done) { setMenu(menu === it.id ? null : it.id); return; }
+    setMenu(null);
+    if (it.auto) onAction(it); else onCheck(it);
+  };
+  return (
+    <div data-testid="hoy" data-done={done} data-total={all} style={{ background: "#fff", borderRadius: 16, boxShadow: cardShadow, padding: "14px 14px 8px", marginBottom: 14, border: kid ? `3px solid ${NAVY}` : 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+        <div style={{ font: `700 11px ${F_MONO}`, letterSpacing: ".14em", color: accent }}>HOY · MI LISTA</div>
+        <div style={{ font: `700 12px ${F_MONO}`, color: done === all ? "#2E9E5B" : MUTED }} data-testid="hoy-count">{done} DE {all}</div>
+      </div>
+      <div style={{ height: 6, background: "#F1E8DB", borderRadius: 6, overflow: "hidden", marginBottom: 6 }}><div style={{ height: "100%", width: pct + "%", background: done === all ? "#2E9E5B" : accent, borderRadius: 6, transition: "width .4s" }} /></div>
+      {done === all && all > 1 && <div data-testid="hoy-all" style={{ textAlign: "center", fontWeight: 700, color: "#2E9E5B", fontSize: 14, padding: "4px 0" }}>¡Todo listo por hoy! 🎉</div>}
+      {items.map((it) => (
+        <div key={it.id} style={{ borderTop: "1px solid #F1E8DB" }}>
+          <button onClick={() => tap(it)} data-hoy={it.id} data-done={it.done ? "1" : "0"} aria-label={(it.done ? "Done: " : "") + it.title}
+            style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, background: "transparent", border: 0, padding: kid ? "11px 2px" : "9px 2px", textAlign: "left", cursor: "pointer", color: INK }}>
+            <span aria-hidden="true" style={{ width: kid ? 30 : 26, height: kid ? 30 : 26, borderRadius: "50%", flexShrink: 0, border: `2.5px solid ${it.done ? "#2E9E5B" : "#CDBFAA"}`, background: it.done ? "#2E9E5B" : "#fff", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 15 }}>{it.done ? "✓" : ""}</span>
+            <span style={{ fontSize: kid ? 22 : 19, flexShrink: 0 }} aria-hidden="true">{it.icon}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontWeight: 700, fontSize: kid ? 17 : 15, color: it.done ? MUTED : INK, textDecoration: it.done ? "line-through" : "none" }}>{it.title}</span>
+              <span style={{ display: "block", fontSize: 12, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.sub}</span>
+            </span>
+            <span style={{ font: `700 9px ${F_MONO}`, letterSpacing: ".06em", color: it.weak ? "#B5523B" : MUTED, background: it.weak ? "#FBE7E1" : "#F6F0E6", borderRadius: 8, padding: "3px 6px", whiteSpace: "nowrap", flexShrink: 0 }}>{(it.weak ? "★ " : "") + it.freq.toUpperCase()}</span>
+          </button>
+          {menu === it.id && it.done && (
+            <div data-testid="hoy-menu" style={{ display: "flex", gap: 8, justifyContent: "flex-end", padding: "0 0 10px" }}>
+              {it.auto && it.action !== "dinner" && it.action !== "mission" && <button onClick={() => { setMenu(null); onAction(it); }} style={{ border: `2px solid ${accent}`, background: "#fff", color: accent, borderRadius: 10, padding: "5px 10px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>Abrir otra vez</button>}
+              <button onClick={() => { setMenu(null); onUncheck(it); }} data-testid="hoy-uncheck" style={{ border: "2px solid #CDBFAA", background: "#fff", color: INK, borderRadius: 10, padding: "5px 10px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{it.id === "mission" ? "Deshacer misión" : "Desmarcar"}</button>
+            </div>
+          )}
+        </div>
+      ))}
+      <div style={{ fontSize: 11, color: MUTED, padding: "6px 2px 4px" }}>Tap an item to start it. It checks itself off when you finish. ★ = picked for you from your Prueba de nivel.</div>
+    </div>
+  );
+}
+
+// ---------- v14: undo row under a finished mission ----------
+function MissionUndo({ onUndo, kid }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <div style={{ textAlign: "center", marginTop: 6 }}>
+      {!ask ? (
+        <button onClick={() => setAsk(true)} data-testid="mission-undo" style={{ border: 0, background: "transparent", color: MUTED, fontWeight: 700, fontSize: kid ? 14 : 13, textDecoration: "underline", cursor: "pointer", padding: 4 }}>Deshacer</button>
+      ) : (
+        <div style={{ display: "flex", gap: 8, justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, fontWeight: 700 }}>¿Deshacer la misión de hoy?</span>
+          <button onClick={() => { setAsk(false); onUndo(); }} data-testid="mission-undo-yes" style={{ border: 0, background: RED, color: "#fff", borderRadius: 10, padding: "5px 12px", fontWeight: 700, cursor: "pointer" }}>Sí, deshacer</button>
+          <button onClick={() => setAsk(false)} style={{ border: "2px solid #CDBFAA", background: "#fff", borderRadius: 10, padding: "4px 12px", fontWeight: 700, cursor: "pointer" }}>No</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- v14: lessons wait for the Prueba de nivel ----------
+function PlacementLock({ onPlacement, kid }) {
+  return (
+    <button onClick={onPlacement} data-testid="lesson-locked" style={{ display: "block", width: "100%", textAlign: "left", marginTop: 14, background: "#F6F0E6", color: INK, borderRadius: 16, padding: "14px 16px", border: "2px dashed #CDBFAA", cursor: "pointer" }}>
+      <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".14em", color: MUTED, marginBottom: 4 }}>🔒 LECCIONES</div>
+      <div style={{ fontWeight: 700, fontSize: kid ? 18 : 16 }}>Primero: la Prueba de nivel</div>
+      <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>{kid ? "It finds where he starts and builds his daily plan." : "It finds where you start and builds your daily plan around you."}</div>
+    </button>
+  );
+}
+
+
 // ============================================================
 // APP ROOT
 // ============================================================
@@ -5660,6 +6388,8 @@ export default function App() {
   const [story, setStory] = useState(null);
   const actRef = useRef(null);
   const dinnerBusy = useRef(false);
+  const roboStart = useRef(null);
+  const storyFromHoy = useRef(false);
   const [, setTick] = useState(0);
   const busyRef = useRef(false);
   busyRef.current = !!(activeDay || activeGame);
@@ -5785,6 +6515,16 @@ export default function App() {
       return np;
     });
   };
+  const unsignProtocol = (id) => {
+    setProtocol((prev) => {
+      const p = prev || { ...defaultProtocol };
+      const signed = { ...(p.signed || {}) }; delete signed[id];
+      const np = { ...p, signed };
+      if (np.counted && Object.keys(signed).length < PROTOCOL_ITEMS.length) { np.streak = Math.max(0, (np.streak || 0) - 1); np.counted = false; }
+      saveProtocol(np);
+      return np;
+    });
+  };
   const switchProfile = (pid) => {
     setProfileId(pid);
     setActiveDay(null);
@@ -5822,7 +6562,10 @@ export default function App() {
     if (quiet) return;
     if (filled) { if (stadium) Sound.cheer(); else Sound.run(); } else Sound.chime();
   };
-  const startDay = (dnum) => { setActiveDay(buildDay(dnum, adaptProfile(profile, progress))); setIsPractice(false); };
+  const startDay = (dnum) => {
+    if (!placements[profile.id]) { setActiveGame("placement"); return; }
+    setActiveDay(buildDay(dnum, adaptProfile(profile, progress))); setIsPractice(false);
+  };
   const startPractice = async () => {
     const rng = mulberry32(Date.now() % 100000);
     const srsMap = await loadSRS(profile.id);
@@ -5870,7 +6613,7 @@ export default function App() {
       const mphr = { ...(p.mphr || {}) };
       results.forEach((r) => { if (r.ok) mphr[r.key] = (mphr[r.key] || 0) + 1; });
       p.mphr = mphr;
-      p.missions = { ...(p.missions || {}), [todayStr()]: true };
+      p.missions = { ...(p.missions || {}), [todayStr()]: 10 * results.length + 10 };
       const mk = Object.keys(p.missions).sort();
       while (mk.length > 70) delete p.missions[mk.shift()];
       return applyActivity(p, 10 * results.length + 10);
@@ -5891,6 +6634,7 @@ export default function App() {
       if (!res.ai) stories[res.id] = { date: todayStr(), correct: res.correct };
       p.stories = stories;
       p.aiStories = (p.aiStories || 0) + (res.ai ? 1 : 0);
+      p = markDay(p, "story");
       let m = p.mastery || seedMastery(placements[profile.id]);
       for (let k = 0; k < (res.total || 0); k++) m = updateMastery(m, "reading", k < res.correct, false);
       p.mastery = m;
@@ -5928,7 +6672,7 @@ export default function App() {
   };
   const finishConversa = (res) => {
     const kidTurns = res.turns.filter((t) => t.who === "kid").length;
-    updateProgress((p) => applyActivity(p, 10 * kidTurns + 10));
+    updateProgress((p) => markDay(applyActivity(p, 10 * kidTurns + 10), "conversa"));
     (async () => {
       if (res.fixes.length) {
         const m = await loadSRS(profile.id);
@@ -5945,6 +6689,30 @@ export default function App() {
     setActiveGame(null);
   };
   const clearCelebrate = () => updateProgress((p) => { delete p.celebrate; return p; });
+  const hoy = dailyPlan(profile, progress, { placement: placements[profile.id], srsCount, dinner, date: todayStr() });
+  const openArcade = (g) => { if (g === "robo") roboStart.current = Date.now(); setActiveGame(g); };
+  const onHoy = (it) => {
+    switch (it.action) {
+      case "placement": setActiveGame("placement"); break;
+      case "mission": setActiveGame("mission"); break;
+      case "lesson": startDay(Math.min(nextDayFor(progress), TOTAL_DAYS)); break;
+      case "practice": startPractice(); break;
+      case "story": { const s = storyOfDay(profile, progress); if (s && !it.done) { storyFromHoy.current = true; setStory(s); setActiveGame("story"); } else setActiveGame("stories"); break; }
+      case "conversa": setActiveGame("conversa"); break;
+      case "sounds": setActiveGame("sounds"); break;
+      case "robo": openArcade("robo"); break;
+      case "dinner": toggleDinner(profile.id); break;
+      default: break;
+    }
+  };
+  const onHoyCheck = (it) => updateProgress((p) => markDay(p, it.id));
+  const onHoyUncheck = (it) => {
+    if (it.id === "mission") { onUndoMission(); return; }
+    if (it.id === "dinner") { toggleDinner(profile.id); return; }
+    if (!it.auto) { updateProgress((p) => markDay(p, it.id, false)); return; }
+    updateProgress((p) => setOff(p, it.id, true));
+  };
+  const onUndoMission = () => { const n = missionPhrases(profile, displayName, progress, todayStr()).length; updateProgress((p) => undoMission(p, 10 * n + 10)); };
   const handleComplete = (xpEarned, srResults, extra) => {
     const pid = profile.id;
     setProgressMap((prev) => {
@@ -5952,6 +6720,7 @@ export default function App() {
     let p = { ...before };
     if (!isPractice && activeDay.day > 0 && !p.completed.includes(activeDay.day)) p.completed = [...p.completed, activeDay.day];
     p = applyActivity(p, xpEarned + (isPractice ? 0 : 20));
+    p = isPractice ? markDay(p, "practice") : setOff(p, "lesson", false);
     if (extra && Array.isArray(extra.events) && extra.events.length) {
       let m = p.mastery || seedMastery(placements[pid]);
       extra.events.forEach((e) => { m = updateMastery(m, e.skill, e.ok, e.retry); });
@@ -6003,7 +6772,7 @@ export default function App() {
       {picking ? (
         <Picker names={names} lastId={profileId} solo={solo} onPick={pickProfile} onBack={pickFromHome ? () => setPicking(false) : null} />
       ) : activeGame === "robo" ? (
-        <RoboRescate profile={profile} names={names} progress={progress} protocol={protocol} onExit={() => setActiveGame(null)} />
+        <RoboRescate profile={profile} names={names} progress={progress} protocol={protocol} onExit={() => { const s = roboStart.current; roboStart.current = null; if (s && Date.now() - s >= 45000) updateProgress((p) => markDay(p, "robo")); setActiveGame(null); }} />
       ) : activeGame === "tour" ? (
         <WorldTour profile={profile} names={names} progress={progress} protocol={protocol} onExit={() => setActiveGame(null)} />
       ) : activeGame === "placement" ? (
@@ -6019,9 +6788,9 @@ export default function App() {
       ) : activeGame === "stories" ? (
         <StoryList profile={profile} name={displayName} progress={progress} onOpen={(s) => { setStory(s); setActiveGame("story"); }} onExit={() => setActiveGame(null)} />
       ) : activeGame === "story" && story ? (
-        <StoryReader key={story.id} story={story} profile={profile} onDone={finishStory} onExit={() => { setStory(null); setActiveGame("stories"); }} />
+        <StoryReader key={story.id} story={story} profile={profile} onDone={(r) => { const h = storyFromHoy.current; storyFromHoy.current = false; finishStory(r); if (h) setActiveGame(null); }} onExit={() => { const h = storyFromHoy.current; storyFromHoy.current = false; setStory(null); setActiveGame(h ? null : "stories"); }} />
       ) : activeGame === "sounds" ? (
-        <SoundCoach profile={profile} name={displayName} onExit={() => setActiveGame(null)} onXP={(x) => updateProgress((p) => applyActivity(p, x))} />
+        <SoundCoach profile={profile} name={displayName} onExit={() => setActiveGame(null)} onXP={(x) => updateProgress((p) => markDay(applyActivity(p, x), "sounds"))} />
       ) : activeGame === "parents-gate" ? (
         <ParentGate onPass={() => setActiveGame("parents")} onExit={() => setActiveGame(null)} />
       ) : activeGame === "parents" ? (
@@ -6031,14 +6800,14 @@ export default function App() {
       ) : activeGame === "review" ? (
         <MamaReview names={names} onExit={() => setActiveGame(null)} />
       ) : activeGame === "protocol" ? (
-        protocol ? <FamilyProtocol protocol={protocol} onSign={signProtocol} onExit={() => setActiveGame(null)} />
+        protocol ? <FamilyProtocol protocol={protocol} onSign={signProtocol} onUnsign={unsignProtocol} onExit={() => setActiveGame(null)} />
         : <div className="min-h-screen flex items-center justify-center text-slate-500 font-extrabold">🏡 …</div>
       ) : activeDay ? (
         <Lesson dayData={activeDay} profile={profile} isPractice={isPractice} cardIndex={cardIndex}
           onExit={() => { setActiveDay(null); setIsPractice(false); }} onComplete={handleComplete} />
       ) : (
         <Home profile={profile} names={names} progress={progress} progressMap={progressMap} allProfiles={PROFILES} placement={placements[profile.id]}
-          onSwitch={() => { setPickFromHome(true); setPicking(true); }} onStories={() => setActiveGame("stories")} onSounds={() => setActiveGame("sounds")} onParents={() => setActiveGame("parents-gate")} dinner={dinner} onDinner={toggleDinner} onRename={rename} soundOn={soundOn} onSound={toggleSound} onStartDay={startDay} onPractice={startPractice} onArcade={setActiveGame} srsCount={srsCount} protocol={protocol} onProtocol={() => setActiveGame("protocol")}
+          onSwitch={() => { setPickFromHome(true); setPicking(true); }} onStories={() => setActiveGame("stories")} onSounds={() => setActiveGame("sounds")} onParents={() => setActiveGame("parents-gate")} dinner={dinner} onDinner={toggleDinner} onRename={rename} soundOn={soundOn} onSound={toggleSound} onStartDay={startDay} onPractice={startPractice} onArcade={openArcade} srsCount={srsCount} hoy={hoy} onHoy={onHoy} onHoyCheck={onHoyCheck} onHoyUncheck={onHoyUncheck} onUndoMission={onUndoMission} protocol={protocol} onProtocol={() => setActiveGame("protocol")}
           onPlacement={() => setActiveGame("placement")} onPlan={() => setActiveGame("plan")} onMission={() => setActiveGame("mission")}
           onTutor={() => setActiveGame("tutor")} onConversa={() => setActiveGame("conversa")} onReview={() => setActiveGame("review")} reviewCount={reviewCount} />
       )}
