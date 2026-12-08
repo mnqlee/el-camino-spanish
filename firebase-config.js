@@ -5,4 +5,4 @@
 window.FIREBASE_CONFIG = {
   databaseURL: "https://el-camino-3b4f4-default-rtdb.asia-southeast1.firebasedatabase.app",
 };
-window.TUTOR_URL = "";
+window.TUTOR_URL = "elcamino-tutor.anconalee.workers.dev";
