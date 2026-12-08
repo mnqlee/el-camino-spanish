@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 
 /* ============================================================
-   EL CAMINO v11: AI tutor (personal sessions + Conversa voice
+   EL CAMINO v13: natural voices, pronunciation coach, stories, parents' corner.
+   v12: a world per person (piano journals, Estadio Liam),
+   player picker, sounds, weekly stamps. v11: AI tutor (personal sessions + Conversa voice
    partner + Mamá review loop), placement test, personal plans,
    daily speaking missions, Duolingo-style streaks.
    Pedagogy: teach-first vocab cards → comprehensible-input
@@ -25,7 +27,7 @@ function getSpanishVoice() {
   } catch (e) {}
   return cachedVoice;
 }
-function speak(text, rate = 0.88) {
+function speakDevice(text, rate = 0.88) {
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -1309,7 +1311,7 @@ const PLACEMENT_STD = {
       { id: "p4b", skill: "grammar", type: "mc", q: "El sábado pasado nosotros ___ al cine. (ir)", opts: ["fuimos", "vamos", "iremos"] },
       { id: "p4c", skill: "reading", type: "mc", q: "“Cuando era niño, vivía en Texas.”", opts: ["When I was a boy, I lived in Texas.", "When I'm older, I'll live in Texas.", "I was born in Texas."] },
       { id: "p4d", skill: "listening", type: "listen", say: "¿Qué hiciste el fin de semana?", opts: ["What did you do on the weekend?", "What will you do this weekend?", "What do you do on weekends?"] },
-      { id: "p4e", skill: "speaking", type: "speak", es: "Ayer comimos paella con la familia.", en: "Yesterday we ate paella with the family." },
+      { id: "p4e", skill: "speaking", type: "speak", es: "Ayer comimos tacos con la familia.", en: "Yesterday we ate tacos with the family." },
     ],
     [
       { id: "p5a", skill: "grammar", type: "mc", q: "El verano que viene, nosotros ___ a la playa. (viajar)", opts: ["viajaremos", "viajábamos", "viajé"] },
@@ -1390,7 +1392,7 @@ const CHECKPOINTS = {
     { by: "2027-02-15", day: 30, can: "Say how you feel and where things are, and order food and drinks" },
     { by: "2027-03-15", day: 50, can: "Ask questions, describe your family and say what you like" },
     { by: "2027-04-15", day: 65, can: "Tell time, handle numbers and prices and talk about your day" },
-    { by: GOAL_DATE, day: 85, can: "Restaurant, hotel, train station and directions with no English" },
+    { by: GOAL_DATE, day: 85, can: "Order a meal, shop, ask for help and follow directions with no English" },
   ],
   k5: [
     { by: "2027-01-15", day: 3, can: "hola, adiós, gracias, por favor, sí, no" },
@@ -1569,10 +1571,10 @@ function AudioBtn({ text, big, slow }) {
   return (
     <span className="inline-flex gap-2">
       <button onClick={() => speak(text)} title="Listen" aria-label={"Listen: " + text}
-        className={`inline-flex items-center justify-center rounded-full bg-sky-900/50 text-sky-300 hover:bg-sky-800 transition-colors ${big ? "w-12 h-12 text-xl" : "w-9 h-9 text-base"}`}>🔊</button>
+        className={`inline-flex items-center justify-center rounded-full bg-sky-900/50 text-sky-300 hover:bg-sky-800 transition-colors ${big ? "w-12 h-12 text-xl" : "w-9 h-9 text-base"}`}><SpeakerIcon size={big ? 22 : 18} /></button>
       {slow && (
         <button onClick={() => speak(text, 0.55)} title="Slow" aria-label={"Slow: " + text}
-          className={`inline-flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors ${big ? "w-12 h-12 text-xl" : "w-9 h-9 text-base"}`}>🐢</button>
+          className={`inline-flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 transition-colors ${big ? "w-12 h-12 text-xl" : "w-9 h-9 text-base"}`}><span style={{ font: "700 9px 'DM Mono', monospace", letterSpacing: ".04em" }}>LENTO</span></button>
       )}
     </span>
   );
@@ -1609,7 +1611,7 @@ function scoreSpeech(transcript, target) {
   });
   return { pct: t.length ? Math.round((hit / t.length) * 100) : 0, marks };
 }
-function MicCheck({ es, onPass, label }) {
+function MicCheckBasic({ es, onPass, label }) {
   const [state, setState] = useState("idle"); // idle | listening | result | denied | error
   const [res, setRes] = useState(null);
   const [tries, setTries] = useState(0);
@@ -1651,10 +1653,10 @@ function MicCheck({ es, onPass, label }) {
   const words = es.replace(/[¿?¡!.,;:]/g, "").split(" ");
   return (
     <div className="mb-4">
-      {state === "idle" && <ChunkyBtn onClick={start} color="blue" full>🎤 {label || "Dilo, te escucho"}</ChunkyBtn>}
+      {state === "idle" && <ChunkyBtn onClick={start} color="blue" full><span className="inline-flex items-center gap-2 justify-center"><MicIcon /> {label || "Dilo, te escucho"}</span></ChunkyBtn>}
       {state === "listening" && (
         <div className="py-3 text-center">
-          <div className="text-4xl animate-pulse mb-1">🎤</div>
+          <div className="animate-pulse mb-1 flex justify-center" style={{ color: "#E0453A" }}><MicIcon size={34} /></div>
           <p className="font-extrabold text-rose-500">Escuchando… habla ahora</p>
           <button onClick={() => { try { recRef.current && recRef.current.stop(); } catch (e) {} }} className="text-xs text-slate-500 font-bold underline mt-1">detener</button>
         </div>
@@ -1676,7 +1678,7 @@ function MicCheck({ es, onPass, label }) {
           ) : (
             <div className="grid gap-2">
               <div className="flex items-center justify-center gap-2 text-sm font-bold text-slate-300">Escucha y repite: <AudioBtn text={es} slow /></div>
-              <ChunkyBtn onClick={start} color="blue" full>🎤 Otra vez · intento {tries + 1}</ChunkyBtn>
+              <ChunkyBtn onClick={start} color="blue" full><span className="inline-flex items-center gap-2 justify-center"><MicIcon /> Otra vez · intento {tries + 1}</span></ChunkyBtn>
             </div>
           )}
         </div>
@@ -2072,7 +2074,7 @@ function FamilyProtocol({ protocol, onSign, onExit }) {
     <div className="max-w-lg mx-auto px-4 py-6 pb-16">
       <button onClick={onExit} className="text-slate-400 font-bold mb-4">✕ Cerrar</button>
 
-      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "linear-gradient(135deg,#B45309,#D97706)" }}>
+      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "var(--acc)" }}>
         <div className="flex items-center justify-between mb-1">
           <div>
             <div className="text-xs font-extrabold tracking-widest uppercase opacity-80">Semana del {protocol.weekKey}</div>
@@ -2305,7 +2307,7 @@ function PassportBook({ arc, name, nextIdx, animateCityId, onCity }) {
   const stamps = arc.stamps || {};
   const count = Object.keys(stamps).length;
   return (
-    <div className="rounded-3xl p-2.5 shadow-lg" style={{ background: "linear-gradient(150deg,#7F1D1D 0%,#450A0A 100%)" }}>
+    <div className="rounded-3xl p-2.5 shadow-lg" style={{ background: "#EAD9B0" }}>
       <style>{`
         @keyframes stampSlam{0%{transform:scale(2.6) rotate(calc(var(--rot) - 30deg));opacity:0;}55%{transform:scale(.9) rotate(var(--rot));opacity:1;}75%{transform:scale(1.08) rotate(var(--rot));}100%{transform:scale(1) rotate(var(--rot));opacity:.88;}}
         .stamp-slam{animation:stampSlam .75s cubic-bezier(.2,.85,.3,1.1) .25s both;}
@@ -2316,7 +2318,7 @@ function PassportBook({ arc, name, nextIdx, animateCityId, onCity }) {
         <div className="text-amber-300 text-[10px] font-extrabold tracking-[0.35em] uppercase">🌐 Pasaporte</div>
         <div className="text-amber-200/70 text-[8px] font-bold tracking-[0.25em] uppercase">El Camino · Vuelta al Mundo</div>
       </div>
-      <div className="relative rounded-xl grid grid-cols-2" style={{ background: "linear-gradient(180deg,#FBF7EB,#F3EDDA)", boxShadow: "inset 0 0 18px rgba(120,80,20,.15)" }}>
+      <div className="relative rounded-xl grid grid-cols-2" style={{ background: "#FBF7EB", boxShadow: "inset 0 0 18px rgba(120,80,20,.15)" }}>
         <div className="absolute inset-y-2 left-1/2 border-l border-dashed" style={{ borderColor: "rgba(120,80,20,.25)" }} />
         {CITIES.map((c, i) => {
           const st = stamps[c.id] ? normStamp(stamps[c.id]) : null;
@@ -2592,7 +2594,7 @@ function WorldTour({ profile, names, progress, protocol, onExit }) {
         <button onClick={onExit} className="text-slate-500 font-bold text-xl">✕</button>
         <div className="text-sm font-extrabold text-slate-300">🛂 Pasaporte de {displayName}</div>
       </div>
-      <div className="rounded-3xl p-5 text-white mb-4" style={{ background: "linear-gradient(135deg,#0C4A6E,#0EA5E9)" }}>
+      <div className="rounded-3xl p-5 text-white mb-4" style={{ background: "var(--acc)" }}>
         <h2 className="text-2xl font-extrabold mb-1">🌍 Vuelta al Mundo</h2>
         <p className="text-sm font-semibold opacity-90">Gana 7/10 para cada sello. Cada vuelta al mundo trae palabras, frases y retos nuevos de tus lecciones.</p>
         {boost >= 2 ? <p className="text-xs font-extrabold mt-2 text-amber-300">⚡ {boost >= 4 ? "¡Lección + Protocolo Familiar completos: puntos x4!" : "Lección de hoy completa: ¡puntos DOBLES!"}</p>
@@ -2601,7 +2603,7 @@ function WorldTour({ profile, names, progress, protocol, onExit }) {
       <PassportBook arc={arc} name={displayName} nextIdx={nextIdx} animateCityId={null} onCity={(c) => startMission(c)} />
       <p className="text-center text-[11px] text-slate-500 font-bold mt-2 mb-5">Toca el espacio ✈️ para tu próxima misión · toca un sello para mejorar tu puntaje</p>
       {stamped.length === CITIES.length && (
-        <div className="rounded-3xl p-5 text-center mb-5 text-white" style={{ background: "linear-gradient(135deg,#0F766E,#14B8A6)" }}>
+        <div className="rounded-3xl p-5 text-center mb-5 text-white" style={{ background: "var(--acc)" }}>
           <div className="text-5xl mb-1">🏆</div>
           <p className="font-extrabold text-lg mb-1">¡Vuelta {normArcade(arc).lap} completa!</p>
           <p className="text-sm font-semibold opacity-90 mb-4">Diste la vuelta al mundo en español. La próxima vuelta abre las 8 ciudades otra vez, con palabras, frases y retos completamente nuevos.</p>
@@ -2631,7 +2633,7 @@ function WorldTour({ profile, names, progress, protocol, onExit }) {
 // ============================================================
 // LESSON RUNNER
 // ============================================================
-function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
+function Lesson({ dayData, profile, isPractice, onExit, onComplete, cardIndex }) {
   const [phase, setPhase] = useState(isPractice ? "run" : "rule");
   const [queue, setQueue] = useState(dayData.exercises.map((e, i) => ({ ...e, _id: i, _retry: false })));
   const [idx, setIdx] = useState(0);
@@ -2642,22 +2644,60 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
   const srRef = useRef({});
   const kidMode = profile.level === "k5";
   const current = queue[idx];
+  const th = themeOf(profile.id);
+  const [cardAtStart] = useState(cardIndex);
+  const hitRunRef = useRef(0);
+  const eventsRef = useRef([]);
+  const firstRef = useRef(0);
+  const [hot, setHot] = useState(0);
+  const arng = useRef(mulberry32((Date.now() % 100000) + 7));
+  const [bases, setBases] = useState(0);
+  const [runs, setRuns] = useState(0);
+  const runsRef = useRef(0);
+  const [play, setPlay] = useState(null);
+  const [noteKey, setNoteKey] = useState(0);
+  useEffect(() => { if (!play) return; const t = setTimeout(() => setPlay(null), 1100); return () => clearTimeout(t); }, [play]);
+  useEffect(() => { if (phase === "done") { if (kidMode) Sound.cheer(); else Sound.run(); } }, [phase]);
 
   const goNext = () => {
     setFeedback(null);
-    if (idx + 1 >= queue.length) { setPhase("done"); onComplete(xp, Object.values(srRef.current)); }
+    if (idx + 1 >= queue.length) { setPhase("done"); onComplete(xp, Object.values(srRef.current), { runs: runsRef.current, events: eventsRef.current, firstTryPct: gradedTotal ? Math.min(100, Math.round((firstRef.current / gradedTotal) * 100)) : 100 }); }
     else setIdx(idx + 1);
   };
   const handleResult = (ok, correct, note) => {
     if (current.sr && !current._retry && srRef.current[current.sr.k] === undefined) srRef.current[current.sr.k] = { sr: current.sr, ok };
+    eventsRef.current.push({ skill: skillOf(current), ok, retry: !!current._retry });
+    if (ok && !current._retry) {
+      firstRef.current += 1;
+      hitRunRef.current += 1;
+      if (!kidMode && hitRunRef.current % 5 === 0) {
+        setQueue((q) => {
+          for (let j = idx + 1; j < q.length; j++) { const h = harderVersion(q[j]); if (h) { const nq = q.slice(); nq[j] = { ...h, _id: q[j]._id, _retry: false }; setHot(Date.now()); return nq; } }
+          return q;
+        });
+      }
+    } else if (!ok) hitRunRef.current = 0;
     if (ok) {
-      const gained = current._retry ? 5 : 10;
+      const gained = current._retry ? 5 : current._challenge ? 15 : 10;
       setXp((x) => x + gained);
       if (!current._retry) setFirstTry((c) => c + 1);
-      setFeedback({ ok: true, note, gained });
+      let kind = null;
+      if (kidMode) {
+        const nb = bases + 1;
+        kind = current.t === "speak" ? "strike" : "hit";
+        if (nb >= 4) { kind = "hr"; runsRef.current += 1; setRuns(runsRef.current); setBases(0); Sound.crack(); Sound.cheer(); }
+        else { setBases(nb); if (kind === "strike") Sound.pop(); else Sound.crack(); }
+        setPlay({ kind, k: Date.now() });
+      } else { Sound.chime(); if (th.notes) setNoteKey((n) => n + 1); }
+      setFeedback({ ok: true, note, gained, play: kind });
     } else {
+      if (kidMode) { setPlay({ kind: "foul", k: Date.now() }); Sound.foul(); } else Sound.soft();
       setFeedback({ ok: false, correct, note });
-      setQueue((q) => [...q, { ...current, _retry: true }]);
+      const easy = current._retry ? easierVersion(current, arng.current) : null;
+      if (easy) {
+        const reteach = current.sr && current.sr.kind === "word" && current.say ? { t: "card", word: { es: current.say, en: current.sr.en || "", emoji: current.sr.emoji || "" }, _reteach: true } : null;
+        setQueue((q) => [...q.slice(0, idx + 1), ...(reteach ? [{ ...reteach, _id: "rt" + idx }] : []), { ...easy, _id: "ez" + idx, _retry: true }, ...q.slice(idx + 1)]);
+      } else setQueue((q) => [...q, { ...current, _retry: true }]);
     }
   };
   const handleSilent = (bonus) => { setXp((x) => x + (bonus || 0)); goNext(); };
@@ -2671,7 +2711,7 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
           <h2 className="text-2xl font-extrabold">{dayData.title}</h2>
         </div>
         <div className="bg-slate-800 rounded-3xl border-2 border-slate-700 p-6 mb-6">
-          <div className="text-xs font-extrabold tracking-widest uppercase text-amber-400 mb-3">📖 La Regla</div>
+          <div className="text-xs font-extrabold tracking-widest uppercase text-amber-400 mb-3">La Regla</div>
           <h3 className="text-xl font-extrabold text-slate-100 mb-4">{dayData.rule.title}</h3>
           <div className="grid gap-3">
             {dayData.rule.points.map((p, i) => (
@@ -2682,7 +2722,21 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
             ))}
           </div>
         </div>
-        <ChunkyBtn onClick={() => setPhase("run")} full>{kidMode ? "¡Vamos! 🚀" : "Start the lesson →"}</ChunkyBtn>
+        <ChunkyBtn onClick={() => setPhase("run")} full>{kidMode ? "¡Vamos! A batear" : "Start the lesson →"}</ChunkyBtn>
+      </div>
+    );
+  }
+
+  if (phase === "done" && kidMode) {
+    const newCard = !isPractice && cardAtStart != null && cardAtStart < 30;
+    return (
+      <div className="max-w-lg mx-auto px-4 py-8 text-center" data-testid="game-over">
+        <div className="ec-pop" style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><BaseballIcon size={72} /></div>
+        <div style={{ font: "700 34px 'Outfit', sans-serif", color: "#1D3A6B" }}>¡Juego terminado!</div>
+        <p style={{ fontWeight: 700, color: "#E0453A", fontSize: 18, margin: "6px 0 14px" }} data-testid="runs-scored">Anotaste {runs} {runs === 1 ? "carrera" : "carreras"}</p>
+        {newCard && (<><div style={{ font: "700 11px 'DM Mono', monospace", letterSpacing: ".16em", color: "#1D3A6B", marginBottom: 4, position: "relative", zIndex: 1 }}>¡NUEVA TARJETA!</div><div className="ec-pop" style={{ display: "flex", justifyContent: "center", marginTop: 10, marginBottom: 18 }}><BaseballCard i={cardAtStart} big /></div></>)}
+        <p className="text-slate-400 font-semibold mb-4">+{xp + (isPractice ? 0 : 20)} XP</p>
+        <ChunkyBtn onClick={onExit} full>Back to the path</ChunkyBtn>
       </div>
     );
   }
@@ -2691,8 +2745,8 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
     const pct = gradedTotal ? Math.round((firstTry / gradedTotal) * 100) : 100;
     return (
       <div className="max-w-lg mx-auto px-4 py-10 text-center">
-        <div className="text-6xl mb-4">{isPractice ? "💪" : pct >= 100 ? "🏆" : "🎉"}</div>
-        <h2 className="text-3xl font-extrabold text-slate-100 mb-2">{isPractice ? "¡Buen trabajo!" : `Day ${dayData.day} complete`}</h2>
+        <div className="mb-4 flex justify-center ec-pop"><PianoIcon size={84} color={th.name || "#1F3A5F"} /></div>
+        <h2 className="text-3xl font-extrabold text-slate-100 mb-2">{isPractice ? "¡Buen trabajo!" : `¡Bravo! Day ${dayData.day} complete`}</h2>
         <p className="text-slate-400 font-semibold mb-6">{Math.min(pct, 100)}% correct on the first try</p>
         <div className="flex justify-center mb-8">
           <div className="bg-amber-900/40 border-2 border-amber-700 rounded-2xl px-6 py-4">
@@ -2712,12 +2766,15 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
         <div className="flex-1 h-4 bg-slate-700 rounded-full overflow-hidden">
           <div className="h-full bg-emerald-500 rounded-full transition-all duration-500" style={{ width: `${(idx / queue.length) * 100}%` }} />
         </div>
-        <div className="text-amber-500 font-extrabold text-sm">⚡{xp}</div>
+        {kidMode ? <MiniDiamond bases={bases} runs={runs} /> : <div className="text-amber-500 font-extrabold text-sm">{xp} XP</div>}
       </div>
-      {dayData.note && idx === 0 && !feedback && <p className="text-sm text-violet-300 font-bold mb-3" data-testid="coach-note">🤖 {dayData.note}</p>}
+      {dayData.note && idx === 0 && !feedback && <p className="text-sm text-violet-300 font-bold mb-3" data-testid="coach-note">{dayData.note}</p>}
       <div className="bg-slate-800 rounded-3xl border-2 border-slate-700 p-6 mb-4">
-        {current.ai && <div className="text-[10px] font-extrabold uppercase tracking-widest text-violet-400 mb-2">🤖 Made for you</div>}
-        {current._retry && <div className="text-xs font-extrabold uppercase tracking-widest text-orange-500 mb-3">🔁 One more time</div>}
+        {current.ai && <div className="text-[10px] font-extrabold uppercase tracking-widest text-violet-400 mb-2">Made for you</div>}
+        {current._retry && !current._easy && <div className="text-xs font-extrabold uppercase tracking-widest text-orange-500 mb-3">One more time</div>}
+        {current._easy && <div className="text-xs font-extrabold uppercase tracking-widest text-sky-600 mb-3" data-testid="easier">A little easier this time</div>}
+        {current._reteach && <div className="text-xs font-extrabold uppercase tracking-widest text-sky-600 mb-3" data-testid="reteach">Let's look at it again</div>}
+        {current._challenge && <div className="text-xs font-extrabold uppercase tracking-widest text-violet-600 mb-3" data-testid="challenge">Reto · +15 XP</div>}
         {current.t === "card" && <ExerciseCard key={idx} ex={current} onSilent={handleSilent} />}
         {current.t === "dialogue" && <ExerciseDialogue key={idx} ex={current} onSilent={handleSilent} />}
         {current.t === "build" && <ExerciseBuild key={idx} ex={current} onResult={handleResult} />}
@@ -2733,7 +2790,7 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className={`font-extrabold text-lg ${feedback.ok ? "text-emerald-300" : "text-rose-300"}`}>
-                {feedback.ok ? `¡Correcto! +${feedback.gained} XP` : "Not quite"}
+                {feedback.ok ? (kidMode ? `${{ hit: "¡Hit!", strike: "¡Strike! Robo la atrapó.", hr: "¡JONRÓN!" }[feedback.play] || "¡Hit!"} +${feedback.gained} XP` : `¡Correcto! +${feedback.gained} XP`) : (kidMode ? "¡Foul! Otra vez." : "Not quite")}
               </p>
               {!feedback.ok && feedback.correct && <p className="text-rose-200 font-semibold mt-1">Answer: <span className="font-extrabold">{feedback.correct}</span></p>}
               {feedback.note && <p className={`text-sm mt-1 font-medium ${feedback.ok ? "text-emerald-400" : "text-rose-400"}`}>{feedback.note}</p>}
@@ -2743,6 +2800,9 @@ function Lesson({ dayData, profile, isPractice, onExit, onComplete }) {
           <div className="mt-4"><ChunkyBtn onClick={goNext} color={feedback.ok ? "green" : "red"} full>Continue</ChunkyBtn></div>
         </div>
       )}
+      {kidMode && play && <PlayBanner key={play.k} kind={play.kind} />}
+      {!kidMode && hot > 0 && <HotBanner key={hot} />}
+      {!kidMode && th.notes && noteKey > 0 && <FloatNote key={noteKey} color={th.name} />}
     </div>
   );
 }
@@ -2794,7 +2854,7 @@ function buildLearnerProfile(profile, name, progress, placement, srsMap, tutorLo
     known_words: learnedWordPool(progress, profile.level).slice(0, 60).map((w) => w.es),
     weak_items: weak,
     strong_items: strong,
-    skills: sk ? sk.rows.map((r) => ({ skill: r.en, pct: r.pct })) : [],
+    skills: progress.mastery ? SKILLS5.map((k) => ({ skill: SKILL_NAMES[k], pct: Math.round(progress.mastery[k] != null ? progress.mastery[k] : 50) })) : sk ? sk.rows.map((r) => ({ skill: r.en, pct: r.pct })) : [],
     focus: sk ? sk.focus.map((f) => f.en) : [],
     mama_corrections: log.filter((e) => e.status === "fix" && e.fix).slice(-10).map((e) => ({ wrong: e.es, right: e.fix })),
     avoid: log.filter((e) => e.status === "fix").slice(-20).map((e) => e.es),
@@ -2805,6 +2865,7 @@ function buildLearnerProfile(profile, name, progress, placement, srsMap, tutorLo
 // reaches a child without passing these checks.
 function tutorItemToExercise(it, level, rng) {
   if (!it || typeof it !== "object") return null;
+  if (!aiSafeAll(it)) return null;
   const s = (v, max) => (typeof v === "string" ? v.trim() : "").slice(0, max);
   const kind = s(it.kind, 12), es = s(it.spanish, 140), en = s(it.english, 160), ans = s(it.answer, 100), prompt = s(it.prompt, 160), hint = s(it.hint, 140);
   if (!(TUTOR_KINDS[level] || []).includes(kind) || !es) return null;
@@ -2900,7 +2961,7 @@ async function tutorHealth() {
   }
 }
 
-// ---------- conversation scenes (everyday life, nothing about trips) ----------
+// ---------- conversation scenes (everyday life only) ----------
 const CONVERSA_SCENES = {
   k5: [
     { id: "robo", emoji: "🤖", title: "Robo-amigo", setting: "A friendly robot named Chispa meets the child and asks very simple questions about colors, animals, toys and feelings.", role: "Chispa, a friendly robot" },
@@ -3055,7 +3116,8 @@ function Conversa({ profile, name, progress, placement, onDone, onExit }) {
         const log = await loadTutorLog();
         learnerRef.current = buildLearnerProfile(profile, name, progress, placement, srsMap, log);
       }
-      const data = await tutorPost("/chat", { learner: learnerRef.current, scene: sc, history: history.map((h) => ({ who: h.who, es: h.es })), said }, 30000);
+      let data = await tutorPost("/chat", { learner: learnerRef.current, scene: sc, history: history.map((h) => ({ who: h.who, es: h.es })), said }, 30000);
+      if (!aiSafeAll(data.reply_es, data.reply_en, data.suggestions, data.new_words, data.feedback)) data = { reply_es: isK5 ? "¡Qué bien! ¿Qué te gusta?" : "¡Qué interesante! Hablemos de otra cosa. ¿Qué te gusta hacer?", reply_en: isK5 ? "Great! What do you like?" : "How interesting! Let's talk about something else. What do you like to do?", feedback: { status: "good", corrected_es: "", tip_en: "" }, suggestions: isK5 ? ["Me gusta jugar.", "¡Béisbol!", "Robots."] : ["Me gusta bailar.", "Me gusta leer.", "Me gusta la música."], new_words: [], done: false };
       const reply = String(data.reply_es || "").slice(0, 240);
       const next = [...history];
       if (said) next.push({ who: "kid", es: said, fb: data.feedback || { status: "good", corrected_es: "", tip_en: "" } });
@@ -3087,7 +3149,7 @@ function Conversa({ profile, name, progress, placement, onDone, onExit }) {
     return (
       <div className="max-w-lg mx-auto px-4 py-6 pb-16">
         <button onClick={onExit} className="text-slate-500 font-bold mb-4">✕ Close</button>
-        <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "linear-gradient(135deg,#6D28D9,#A855F7)" }}>
+        <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "var(--acc)" }}>
           <div className="text-xs font-extrabold tracking-widest uppercase opacity-80">Conversa · {profile.emoji} {name}</div>
           <h2 className="text-2xl font-extrabold">Practice talking, out loud</h2>
           <p className="text-sm font-semibold opacity-90 mt-1">Pick a scene. Your tutor plays the other person, listens to you, and helps when you slip.</p>
@@ -3206,7 +3268,7 @@ function MamaReview({ names, onExit }) {
   return (
     <div className="max-w-lg mx-auto px-4 py-6 pb-16">
       <button onClick={onExit} className="text-slate-500 font-bold mb-4">✕ Cerrar</button>
-      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "linear-gradient(135deg,#9D174D,#DB2777)" }}>
+      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "var(--acc)" }}>
         <div className="text-xs font-extrabold tracking-widest uppercase opacity-80">Para Mamá</div>
         <h2 className="text-2xl font-extrabold">Revisión del tutor</h2>
         <p className="text-sm font-semibold opacity-90 mt-1">Everything the AI tutor wrote for the family. Mark it ✓ or fix it. Your fixes teach the tutor, and it will never use the wrong version again.</p>
@@ -3272,12 +3334,12 @@ function StreakCelebration({ data, name, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-6" role="dialog" aria-label="Streak celebration">
       <style>{`@keyframes flamePop{0%{transform:scale(.3) rotate(-12deg);opacity:0}60%{transform:scale(1.25) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0)}}`}</style>
       <div className="bg-slate-800 border-2 border-orange-500 rounded-3xl p-7 text-center max-w-sm w-full">
-        <div className="text-7xl mb-2" style={{ animation: "flamePop .7s ease-out" }}>🔥</div>
+        <div className="mb-2 flex justify-center" style={{ animation: "flamePop .7s ease-out" }}><FlameIcon size={78} /></div>
         {data.milestone && <h2 className="text-3xl font-extrabold text-orange-400 mb-1">¡{data.streak} días seguidos!</h2>}
         {!data.milestone && <h2 className="text-2xl font-extrabold text-orange-400 mb-1">Racha: {data.streak} {data.streak === 1 ? "día" : "días"}</h2>}
         <p className="text-slate-300 font-semibold mb-3">{name}, your streak is {data.streak} {data.streak === 1 ? "day" : "days"} strong.</p>
-        {data.freezeUsed > 0 && <p className="text-sky-300 font-bold text-sm mb-2">❄️ A streak freeze covered {data.freezeUsed === 1 ? "the day you missed" : `the ${data.freezeUsed} days you missed`}.</p>}
-        {data.freezeEarned && <p className="text-sky-300 font-bold text-sm mb-2">❄️ You earned a streak freeze. It saves your streak if you miss a day.</p>}
+        {data.freezeUsed > 0 && <p className="text-sky-300 font-bold text-sm mb-2">A streak saver covered {data.freezeUsed === 1 ? "the day you missed" : `the ${data.freezeUsed} days you missed`}.</p>}
+        {data.freezeEarned && <p className="text-sky-300 font-bold text-sm mb-2">You earned a streak saver. It protects your streak if you miss a day.</p>}
         <div className="mt-4"><ChunkyBtn onClick={onClose} full>¡Vamos!</ChunkyBtn></div>
       </div>
     </div>
@@ -3326,8 +3388,8 @@ function PlacementItem({ item, isK5, profile, name, onAnswer }) {
       {(item.type === "listen" || item.type === "pic") && (
         <div className="mb-6">
           <p className="text-slate-400 font-semibold mb-3">{isK5 ? "Escucha… ¿cuál es?" : "What did you hear?"}</p>
-          <button onClick={() => speak(item.say)} aria-label="Play again" className="w-20 h-20 rounded-full bg-sky-600 text-white text-4xl shadow-lg active:scale-95 transition-transform">🔊</button>
-          <div><button onClick={() => speak(item.say, 0.55)} className="mt-2 text-xs font-bold text-slate-400 underline">🐢 slower</button></div>
+          <button onClick={() => speak(item.say)} aria-label="Play again" className="w-20 h-20 rounded-full bg-sky-600 text-white text-4xl shadow-lg active:scale-95 transition-transform inline-flex items-center justify-center"><SpeakerIcon size={38} /></button>
+          <div><button onClick={() => speak(item.say, 0.55)} className="mt-2 text-xs font-bold text-slate-400 underline">slower</button></div>
         </div>
       )}
       <div className={item.type === "pic" ? "grid grid-cols-3 gap-3" : "grid gap-3"}>
@@ -3372,7 +3434,7 @@ function PlacementTest({ profile, name, onFinish, onPlan, onExit }) {
     return (
       <div className="max-w-lg mx-auto px-4 py-6">
         <button onClick={onExit} className="text-slate-500 font-bold mb-4">✕ Close</button>
-        <div className="rounded-3xl p-6 text-white mb-5" style={{ background: "linear-gradient(135deg,#0E7490,#0EA5E9)" }}>
+        <div className="rounded-3xl p-6 text-white mb-5" style={{ background: "var(--acc)" }}>
           <div className="text-xs font-extrabold tracking-widest uppercase opacity-80 mb-1">Prueba de nivel · {profile.emoji} {name}</div>
           <h2 className="text-2xl font-extrabold">Find your starting point</h2>
           <p className="text-sm font-semibold opacity-90 mt-2">{isK5 ? "About 3 minutes. Pictures and sounds only." : "About 5 minutes. It gets harder as you go, and stops when it finds your level."}</p>
@@ -3466,7 +3528,7 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
   return (
     <div className="max-w-lg mx-auto px-4 py-6 pb-16">
       <button onClick={onExit} className="text-slate-500 font-bold mb-4">✕ Close</button>
-      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "linear-gradient(135deg,#7A2E3F,#C2410C)" }}>
+      <div className="rounded-3xl p-6 text-white mb-4" style={{ background: "var(--acc)" }}>
         <div className="text-xs font-extrabold tracking-widest uppercase opacity-80">Mi plan · {profile.emoji} {name}</div>
         <h2 className="text-2xl font-extrabold">{goalDays > 0 ? `${goalDays} días para la meta 🎯` : "¡Meta cumplida! 🎯"}</h2>
         <p className="text-sm font-semibold opacity-90 mt-1">{plan.done} of {plan.target} lessons done{profile.level === "k5" ? " (his goal)" : ""}.</p>
@@ -3477,7 +3539,7 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
         {plan.remaining === 0 ? <p className="text-emerald-300 font-extrabold">Goal reached. Keep the streak and review.</p> : (
           <>
             <p className="text-3xl font-extrabold text-amber-400" data-testid="perweek">{Math.min(plan.perWeek, 7)} lessons a week</p>
-            <p className="text-slate-400 font-semibold text-sm mt-1">{plan.remaining} lessons left · {Math.floor(plan.daysLeft / 7)} weeks until May 3.</p>
+            <p className="text-slate-400 font-semibold text-sm mt-1">{plan.remaining} lessons left · {Math.floor(plan.daysLeft / 7)} weeks to the goal.</p>
             {plan.perWeek > 7 && <p className="text-rose-300 font-semibold text-sm mt-2">That's more than one a day. Do the most useful weeks first: Greetings, ESTAR, Questions, Food & GUSTAR, Time & numbers, and Real-world missions.</p>}
           </>
         )}
@@ -3516,7 +3578,7 @@ function PlanScreen({ profile, name, progress, placement, onGoal, onRetake, onEx
             <div key={c.by} className="flex gap-3 items-start" data-status={c.status}>
               <div className="text-lg">{c.status === "done" ? "✅" : c.status === "behind" ? "⚠️" : "⬜"}</div>
               <div>
-                <div className="text-xs font-extrabold text-slate-400 uppercase">By {parseLocal(c.by).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · Day {c.day}</div>
+                <div className="text-xs font-extrabold text-slate-400 uppercase">{c.by === GOAL_DATE ? "Course goal" : "By " + parseLocal(c.by).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · Day {c.day}</div>
                 <div className="text-slate-200 font-semibold text-sm">{c.can}</div>
               </div>
             </div>
@@ -3584,199 +3646,350 @@ function DailyMission({ profile, name, progress, onDone, onExit }) {
   );
 }
 
-// ---------- FAMILY LEAGUE ----------
-function FamilyLeague({ progressMap, names, currentId }) {
-  const rows = PROFILES.map((p) => {
-    const pr = progressMap[p.id] || defaultProgress;
-    return { p, xp: weekXP(pr), streak: liveStreak(pr).streak };
-  }).sort((a, b) => b.xp - a.xp);
-  const medals = ["🥇", "🥈", "🥉", "🎖"];
+// ============================================================
+// v12 LOOK: each person gets their own world.
+// Milani (mint) and Madison (pink): pastel passport journals with
+// piano keyboards and music notes. Papá: navy journal.
+// Liam: Estadio Liam, a ballpark where every answer is a pitch.
+// ============================================================
+const PTHEME = {
+  papa: { kind: "journal", word: "PAPÁ", cover: "#1F3A5F", ink: "#FFFAF3", soft: "rgba(255,250,243,.78)", panel: "rgba(255,255,255,.12)", btn: "#9DB7E0", btnInk: "#1F3A5F", nx: "#DCE6F5", nxInk: "#1F3A5F", acc: "#1F3A5F", key: "#9DB7E0", name: "#3F5F94", seat: "C", notes: false, keyEdge: "#16294A" },
+  k11: { kind: "journal", word: "MILANI", cover: "#BFE8E1", ink: "#1F4F4A", soft: "rgba(31,79,74,.78)", panel: "rgba(255,255,255,.45)", btn: "#8FD3C7", btnInk: "#1F4F4A", nx: "#FBE3B8", nxInk: "#3E3557", acc: "#2C7A6E", key: "#86CFC3", name: "#2C7A6E", seat: "A", notes: true, keyEdge: "#6A5560" },
+  k9: { kind: "journal", word: "MADISON", cover: "#F8C8D3", ink: "#5A2A3A", soft: "rgba(90,42,58,.78)", panel: "rgba(255,255,255,.45)", btn: "#F2A3B6", btnInk: "#5A2A3A", nx: "#DCD4F5", nxInk: "#3E3557", acc: "#A8435C", key: "#EE9AAE", name: "#A8435C", seat: "B", notes: true, keyEdge: "#6A5560" },
+  k5: { kind: "stadium", word: "LIAM", acc: "#1D3A6B", key: "#F9C97A", name: "#A86A12" },
+};
+const themeOf = (id) => PTHEME[id] || PTHEME.papa;
+const NAVY = "#1D3A6B", YEL = "#FFC531", RED = "#E0453A", PAGE = "#FFFAF3", INK = "#2A2A33", MUTED = "#6B6455";
+const F_SERIF = "'Young Serif', Georgia, serif", F_MONO = "'DM Mono', ui-monospace, monospace", F_NUM = "'Outfit', 'Work Sans', system-ui, sans-serif";
+const DAILY_KEYS = 14;
+const BOARD_KEYS = 10;
+
+// ---------- sounds: small synthesized piano, bat, crowd ----------
+const Sound = (() => {
+  let ctx = null, on = true;
+  const ac = () => {
+    if (!on) return null;
+    try {
+      if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  };
+  const piano = (c, f, t, vol = 0.16, len = 1.1) => {
+    [[1, "triangle", vol], [2, "sine", vol * 0.35], [3, "sine", vol * 0.12]].forEach(([m, type, v]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.05);
+    });
+  };
+  const noise = (c, t, len, f, q, vol, rise = 0.004) => {
+    const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * len)), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; fl.type = "bandpass"; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(t); s.stop(t + len + 0.02);
+  };
+  const sweep = (c, t, f1, f2, len, vol, type = "sine") => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.02);
+  };
+  const play = (fn) => { const c = ac(); if (!c) return; try { fn(c, c.currentTime + 0.01); } catch (e) {} };
+  return {
+    setOn(v) { on = !!v; },
+    isOn() { return on; },
+    chime() { play((c, t) => { piano(c, 659.25, t); piano(c, 987.77, t + 0.09); }); },
+    run() { play((c, t) => { [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => piano(c, f, t + i * 0.075, 0.14)); }); },
+    soft() { play((c, t) => { piano(c, 392, t, 0.09, 0.5); piano(c, 349.23, t + 0.12, 0.09, 0.6); }); },
+    crack() { play((c, t) => { noise(c, t, 0.08, 2600, 0.8, 0.5, 0.002); sweep(c, t, 1400, 500, 0.05, 0.25, "square"); }); },
+    pop() { play((c, t) => { sweep(c, t, 170, 60, 0.14, 0.5); noise(c, t, 0.05, 900, 1, 0.25, 0.002); }); },
+    cheer() { play((c, t) => { noise(c, t, 1.5, 900, 0.6, 0.22, 0.25); noise(c, t + 0.05, 1.3, 1900, 0.9, 0.12, 0.3); }); },
+    foul() { play((c, t) => { sweep(c, t, 260, 150, 0.28, 0.18, "triangle"); }); },
+  };
+})();
+
+// ---------- drawn icons (no emoji in the main screens) ----------
+function MicIcon({ size = 16 }) {
+  return (<svg width={size} height={size * 1.12} viewBox="0 0 16 18" style={{ verticalAlign: "-3px", flexShrink: 0 }} aria-hidden="true"><rect x="5" y="1" width="6" height="10" rx="3" fill="currentColor" /><path d="M2 8a6 6 0 0 0 12 0M8 14v3" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" /></svg>);
+}
+function SpeakerIcon({ size = 18 }) {
+  return (<svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" /><path d="M13 7a4 4 0 0 1 0 6M15.5 4.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg>);
+}
+function MuteIcon({ size = 18 }) {
+  return (<svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" /><path d="M13.5 7.5l5 5M18.5 7.5l-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>);
+}
+function NoteGlyph({ x, y, s = 1, color, double, rot = 0, opacity = 0.55 }) {
   return (
-    <div className="bg-slate-800 border-2 border-slate-700 rounded-3xl p-4 mt-3" data-testid="league">
-      <div className="text-xs font-extrabold tracking-widest uppercase text-slate-400 mb-2">🏆 Liga familiar · this week</div>
-      {rows.map((r, i) => (
-        <div key={r.p.id} className={`flex items-center gap-3 py-1.5 ${r.p.id === currentId ? "text-sky-300" : "text-slate-200"}`}>
-          <span className="w-6 text-center">{r.xp > 0 ? medals[i] : "·"}</span>
-          <span className="text-lg">{r.p.emoji}</span>
-          <span className="flex-1 font-extrabold text-sm">{names[r.p.id] || r.p.label}</span>
-          <span className="text-xs font-bold text-orange-400">🔥{r.streak}</span>
-          <span className="w-16 text-right font-extrabold text-sm text-amber-400">{r.xp} XP</span>
-        </div>
+    <g transform={`translate(${x} ${y}) rotate(${rot}) scale(${s})`} fill={color} opacity={opacity}>
+      {double ? (
+        <><ellipse cx="5" cy="20" rx="5" ry="3.8" transform="rotate(-20 5 20)" /><ellipse cx="19" cy="17" rx="5" ry="3.8" transform="rotate(-20 19 17)" /><rect x="8.6" y="2" width="1.8" height="18" /><rect x="22.6" y="-1" width="1.8" height="18" /><path d="M8.6 2 L24.4 -1 L24.4 3.5 L8.6 6.5Z" /></>
+      ) : (
+        <><ellipse cx="5" cy="20" rx="5" ry="3.8" transform="rotate(-20 5 20)" /><rect x="8.6" y="1" width="1.8" height="19" /><path d="M10.4 1 C15 5 17 7 15 13 C14.6 9 12.8 7.5 10.4 7Z" /></>
+      )}
+    </g>
+  );
+}
+function CoverNotes({ color }) {
+  return (
+    <svg className="ec-notes" width="170" height="64" viewBox="210 50 170 64" style={{ position: "absolute", right: 10, top: 50, pointerEvents: "none" }} aria-hidden="true" data-testid="notes">
+      <NoteGlyph x={226} y={58} s={0.95} color={color} rot={-12} />
+      <NoteGlyph x={286} y={66} s={0.8} color={color} double rot={10} />
+      <NoteGlyph x={346} y={56} s={0.62} color={color} rot={8} />
+    </svg>
+  );
+}
+function BaseballIcon({ size = 30 }) {
+  return (<svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff" stroke={NAVY} strokeWidth="3.5" /><path d="M9 9 C15 15 15 25 9 31 M31 9 C25 15 25 25 31 31" fill="none" stroke={RED} strokeWidth="2.5" strokeDasharray="3 2.2" /></svg>);
+}
+function BatIcon({ size = 50 }) {
+  return (<svg width={size} height={size} viewBox="0 0 52 52" aria-hidden="true"><path d="M10 44 L36 12 C40 7 46 8 47 12 C48 16 45 19 40 22 L14 47 Z" fill="#E7B57A" stroke={NAVY} strokeWidth="4" strokeLinejoin="round" /><path d="M8 40 L14 47" stroke={NAVY} strokeWidth="6" strokeLinecap="round" /><g transform="translate(30 26) scale(.55)"><circle cx="20" cy="20" r="17" fill="#fff" stroke={NAVY} strokeWidth="3.5" /><path d="M9 9 C15 15 15 25 9 31 M31 9 C25 15 25 25 31 31" fill="none" stroke={RED} strokeWidth="2.5" strokeDasharray="3 2.2" /></g></svg>);
+}
+function GloveIcon({ size = 50 }) {
+  return (<svg width={size} height={size * 0.96} viewBox="0 0 56 54" aria-hidden="true"><path d="M12 30 C8 18 10 8 16 8 C19 8 20 12 20 16 L20 6 C20 1 27 1 27 6 L27 14 L28 4 C28 -1 35 -1 35 4 L34 15 L37 8 C39 3 45 5 43 11 L38 30 C44 26 50 28 49 33 C48 37 40 42 34 48 C28 53 16 52 13 44 Z" fill="#C9763A" stroke={NAVY} strokeWidth="4" strokeLinejoin="round" /><path d="M20 18 L21 34 M27 15 L27 33 M34 16 L32 33" stroke="#8E4E22" strokeWidth="2.5" strokeLinecap="round" /></svg>);
+}
+function RoboIcon({ size = 50 }) {
+  return (<svg width={size} height={size} viewBox="0 0 54 56" aria-hidden="true"><path d="M8 18 C8 6 46 6 46 18 L52 19 L51 23 L8 22 Z" fill={RED} stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /><rect x="7" y="20" width="40" height="30" rx="10" fill="#C7D3E3" stroke={NAVY} strokeWidth="4" /><rect x="13" y="26" width="28" height="12" rx="6" fill={NAVY} /><circle cx="21" cy="32" r="3.4" fill="#7FF0C8" /><circle cx="33" cy="32" r="3.4" fill="#7FF0C8" /><path d="M19 43 C23 46 31 46 35 43" stroke={NAVY} strokeWidth="3" fill="none" strokeLinecap="round" /></svg>);
+}
+function PianoIcon({ size = 30, color = INK }) {
+  return (<svg width={size} height={size * 0.7} viewBox="0 0 40 28" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="25" rx="3" fill="#fff" stroke={color} strokeWidth="2.5" />{[8.5, 15.5, 24.5, 31.5].map((x) => <rect key={x} x={x - 2} y="2" width="4" height="14" fill={color} />)}{[10, 20, 30].map((x) => <line key={x} x1={x + 0.5} x2={x + 0.5} y1="16" y2="26" stroke={color} strokeWidth="1.5" />)}</svg>);
+}
+function CompassIcon({ size = 30, color = "#FFFAF3" }) {
+  return (<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke={color} strokeWidth="2.5" /><path d="M16 6 L19.5 16 L16 26 L12.5 16 Z" fill={color} /><circle cx="16" cy="16" r="2.2" fill="#1F3A5F" /></svg>);
+}
+function FlameIcon({ size = 72 }) {
+  return (<svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 C36 18 50 22 50 40 C50 52 42 60 32 60 C22 60 14 52 14 40 C14 30 20 24 24 18 C25 26 28 29 31 30 C30 20 30 12 32 4 Z" fill="#F2A21B" stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /><path d="M32 34 C35 40 41 42 41 48 C41 54 37 57 32 57 C27 57 23 54 23 48 C23 43 27 40 29 37 C30 40 31 41 32 41 Z" fill={YEL} /></svg>);
+}
+
+// ---------- piano keyboards ----------
+function PianoKeys({ n, lit, color, height = 52, edge = "#6A5560", blackColor = "#5B4752", testid }) {
+  const blacks = [];
+  for (let k = 1; k < n; k++) if ([1, 2, 4, 5, 6].includes(k % 7)) blacks.push(k);
+  return (
+    <div data-testid={testid} data-lit={lit} style={{ position: "relative", display: "flex", height, flex: 1 }}>
+      {Array.from({ length: n }, (_, k) => (
+        <div key={k} data-key={k < lit ? "on" : "off"} style={{ flex: 1, height, background: k < lit ? color : "#FFFDF6", border: `1.5px solid ${edge}`, borderRadius: "0 0 4px 4px", marginRight: k < n - 1 ? -1.5 : 0, transition: "background .35s" }} />
+      ))}
+      {blacks.map((k) => (
+        <div key={"b" + k} style={{ position: "absolute", top: 0, left: `calc(${(k / n) * 100}% - ${(0.56 / n) * 50}%)`, width: `${(0.56 / n) * 100}%`, height: height * 0.6, background: blackColor, borderRadius: "0 0 3px 3px" }} />
       ))}
     </div>
   );
 }
+function BallRow({ n, lit, color }) {
+  return (
+    <div style={{ display: "flex", gap: 3, flex: 1 }}>
+      {Array.from({ length: n }, (_, k) => (
+        <svg key={k} viewBox="0 0 40 40" style={{ flex: 1, maxWidth: 24 }} data-key={k < lit ? "on" : "off"}>
+          <circle cx="20" cy="20" r="16" fill={k < lit ? color : "#FFFDF6"} stroke={NAVY} strokeWidth="3" />
+          <path d="M10 10 C15 15 15 25 10 30 M30 10 C25 15 25 25 30 30" fill="none" stroke={k < lit ? "#fff" : "#E8C9C4"} strokeWidth="2.4" strokeDasharray="3 2.2" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+const dailyLit = (xp, goal) => Math.min(DAILY_KEYS, Math.floor((DAILY_KEYS * xp) / Math.max(1, goal)));
+const basesFor = (xp, goal) => Math.min(4, Math.floor((4 * xp) / Math.max(1, goal)));
 
-function Home({ profile, names, progress, progressMap, allProfiles, placement, onSwitch, onRename, onStartDay, onPractice, onArcade, srsCount, protocol, onProtocol, onPlacement, onPlan, onMission, onTutor, onConversa, onReview, reviewCount }) {
+// ---------- family board: everyone against their own weekly goal ----------
+function boardRows(progressMap, names) {
+  return PROFILES.map((p) => {
+    const pr = progressMap[p.id] || defaultProgress;
+    const xp = weekXP(pr);
+    const target = (pr.dailyGoal || p.goal) * 7;
+    const frac = xp / Math.max(1, target);
+    return { p, xp, frac, lit: Math.min(BOARD_KEYS, Math.floor(frac * BOARD_KEYS)), name: names[p.id] || p.label };
+  }).sort((a, b) => b.frac - a.frac || b.xp - a.xp);
+}
+function FamilyBoard({ progressMap, names, currentId, balls }) {
+  const rows = boardRows(progressMap, names);
+  const th = themeOf(currentId);
+  return (
+    <div data-testid="league" style={{ marginTop: 16, background: "#FFFDF6", borderRadius: 16, padding: "12px 12px 10px", boxShadow: "0 2px 0 #EFE3D3, 0 8px 20px rgba(120,80,60,.07)" }}>
+      <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".12em", color: th.kind === "stadium" ? NAVY : th.name, marginBottom: 6 }}>
+        {balls ? "TABLA FAMILIAR · ESTA SEMANA" : "TECLADO FAMILIAR · ESTA SEMANA"}
+      </div>
+      {rows.map((r) => {
+        const t = themeOf(r.p.id);
+        return (
+          <div key={r.p.id} data-league={r.p.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0" }}>
+            <div style={{ width: 84, fontWeight: 700, fontSize: 14, color: t.name, lineHeight: 1.15 }}>
+              {r.name}
+              <span style={{ display: "block", font: `400 10px ${F_MONO}`, color: MUTED }}>{r.xp} XP</span>
+            </div>
+            {balls ? <BallRow n={BOARD_KEYS} lit={r.lit} color={t.key} /> : <PianoKeys n={BOARD_KEYS} lit={r.lit} color={t.key} height={34} edge="#8A7A80" />}
+          </div>
+        );
+      })}
+      <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>Se reinicia el lunes. Cada {balls ? "pelota" : "tecla"} es un 10% de tu meta de la semana.</div>
+    </div>
+  );
+}
+
+// ---------- weekly stamps: one per finished week of lessons ----------
+const WEEK_CITIES = ["Lima", "Bogotá", "Sucre", "México", "Quito", "Cusco", "Oaxaca", "Santiago", "Montevideo", "Cartagena", "San Juan", "La Habana", "Panamá", "La Paz", "Guadalajara", "Asunción", "Caracas", "Buenos Aires"];
+const STAMP_COLORS = ["#D9708A", "#4FA89B", "#D9A441", "#7C95C9"];
+function stampsFor(p) {
+  const done = new Set(p.completed || []);
+  const out = [];
+  for (let w = 0; w < TOPICS.length; w++) {
+    let all = true;
+    for (let d = w * 5 + 1; d <= w * 5 + 5; d++) if (!done.has(d)) { all = false; break; }
+    if (all) out.push({ w, city: WEEK_CITIES[w % WEEK_CITIES.length], date: (p.stampDates || {})[w] || null });
+  }
+  return out;
+}
+function stampLabel(date) {
+  if (!date) return "SELLADO";
+  const d = parseLocal(date);
+  return `${String(d.getDate()).padStart(2, "0")} ${MESES[d.getMonth()]}`;
+}
+function WeekStamp({ s, i }) {
+  const color = STAMP_COLORS[s.w % 4];
+  const rot = [-8, 6, -3, 9][i % 4];
+  const city = s.city.toUpperCase();
+  const fs = city.length > 9 ? 8.5 : city.length > 7 ? 10 : 11;
+  return (
+    <svg width="74" height="74" viewBox="0 0 78 78" style={{ transform: `rotate(${rot}deg)` }} data-stamp={s.w}>
+      <circle cx="39" cy="39" r="35" fill="none" stroke={color} strokeWidth="3" />
+      <circle cx="39" cy="39" r="29" fill="none" stroke={color} strokeWidth="1.2" strokeDasharray="3 3" />
+      <text x="39" y="37" textAnchor="middle" fontFamily="'Work Sans', sans-serif" fontWeight="700" fontSize={fs} fill={color}>{city}</text>
+      <text x="39" y="51" textAnchor="middle" fontFamily={F_MONO} fontSize="8" fill={color}>{stampLabel(s.date)}</text>
+    </svg>
+  );
+}
+function StampRow({ progress, color, notes }) {
+  const st = stampsFor(progress);
+  const shown = st.slice(-4);
+  const empties = Math.max(0, 4 - shown.length);
+  const nextWeek = st.length ? Math.min(TOPICS.length, Math.max(...st.map((s) => s.w)) + 2) : 1;
+  return (
+    <div style={{ marginTop: 16 }} data-testid="stamps" data-count={st.length}>
+      <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".12em", color, marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
+        MIS SELLOS · {st.length} DE {TOPICS.length}
+        {notes && <svg width="26" height="14" viewBox="0 0 30 26" aria-hidden="true"><NoteGlyph x={0} y={0} s={0.9} color={color} double opacity={0.6} /></svg>}
+      </div>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {shown.map((s, i) => <WeekStamp key={s.w} s={s} i={i} />)}
+        {Array.from({ length: empties }, (_, i) => (
+          <div key={"e" + i} style={{ width: 70, height: 70, borderRadius: "50%", border: "2px dashed #E3D7C2", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", font: `700 8.5px ${F_MONO}`, color: "#B5A890", letterSpacing: ".06em" }}>
+            {i === 0 ? <span>SEMANA<br />{nextWeek}</span> : null}
+          </div>
+        ))}
+      </div>
+      {st.length === 0 && <div style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>Termina los 5 días de una semana para ganar un sello.</div>}
+    </div>
+  );
+}
+
+// ---------- "¿Quién va a practicar?" ----------
+const PICK_STYLE = {
+  papa: { bg: "#1F3A5F", ink: "#FFFAF3", top: "PASAPORTE", icon: () => <CompassIcon size={34} /> },
+  k11: { bg: "#BFE8E1", ink: "#1F4F4A", top: "PASAPORTE", icon: () => <PianoIcon size={40} color="#1F4F4A" /> },
+  k9: { bg: "#F8C8D3", ink: "#5A2A3A", top: "PASAPORTE", icon: () => <PianoIcon size={40} color="#5A2A3A" /> },
+  k5: { bg: YEL, ink: NAVY, top: "ESTADIO", icon: () => <BaseballIcon size={38} /> },
+};
+function Picker({ names, lastId, solo, onPick, onBack }) {
+  const [only, setOnly] = useState(!!solo);
+  return (
+    <div data-testid="picker" style={{ minHeight: "100vh", background: PAGE, padding: "34px 22px 40px", maxWidth: 520, margin: "0 auto" }}>
+      {onBack && <button onClick={onBack} data-testid="picker-back" style={{ border: 0, background: "transparent", color: MUTED, font: `700 12px ${F_MONO}`, letterSpacing: ".08em", padding: 0, marginBottom: 14, cursor: "pointer" }}>← VOLVER</button>}
+      <h1 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 38, lineHeight: 1.08, color: "#1F3A5F", margin: 0 }}>¿Quién va a<br />practicar?</h1>
+      <p style={{ color: MUTED, marginTop: 8 }}>Toca tu pasaporte.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginTop: 26 }}>
+        {PROFILES.map((p) => {
+          const s = PICK_STYLE[p.id];
+          return (
+            <button key={p.id} data-profile={p.id} data-last={p.id === lastId ? "1" : "0"} onClick={() => onPick(p.id, only)}
+              style={{ position: "relative", border: 0, borderRadius: "14px 22px 22px 14px", height: 180, background: s.bg, color: s.ink, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "inset 8px 0 0 rgba(0,0,0,.12), 0 8px 18px rgba(0,0,0,.12)", cursor: "pointer" }}>
+              <span style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".16em", opacity: 0.85 }}>{s.top}</span>
+              <span style={{ fontFamily: F_SERIF, fontSize: 26 }}>{names[p.id] || p.label}</span>
+              {s.icon()}
+              {p.id === lastId && <span style={{ position: "absolute", top: 10, right: 12, font: `700 9px ${F_MONO}`, letterSpacing: ".1em", background: "rgba(255,255,255,.7)", color: INK, borderRadius: 8, padding: "2px 6px" }}>ÚLTIMO</span>}
+            </button>
+          );
+        })}
+      </div>
+      <label data-testid="solo" style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "center", marginTop: 28, color: MUTED, cursor: "pointer" }}>
+        <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} style={{ width: 20, height: 20, accentColor: "#1F3A5F" }} />
+        Solo yo uso este dispositivo
+      </label>
+      <p style={{ textAlign: "center", fontSize: 12, color: "#A39B8B", marginTop: 8 }}>{only ? "This device will open straight to that person. Change it any time with Cambiar." : "Shared phone or iPad? Leave this off and the app asks every time."}</p>
+    </div>
+  );
+}
+
+// ---------- shared home pieces ----------
+function TopButtons({ ink, onSwitch, soundOn, onSound }) {
+  const b = { border: `1.5px solid ${ink}`, color: ink, background: "transparent", borderRadius: 10, height: 30, display: "inline-flex", alignItems: "center", gap: 6, padding: "0 10px", font: `700 11px ${F_MONO}`, letterSpacing: ".08em", cursor: "pointer" };
+  return (
+    <div style={{ position: "absolute", top: 18, right: 16, display: "flex", gap: 8, zIndex: 2 }}>
+      <button onClick={onSound} aria-label={soundOn ? "Sound off" : "Sound on"} data-testid="sound" style={{ ...b, width: 34, justifyContent: "center", padding: 0 }}>{soundOn ? <SpeakerIcon size={16} /> : <MuteIcon size={16} />}</button>
+      <button onClick={onSwitch} data-testid="switch" style={b}>CAMBIAR</button>
+    </div>
+  );
+}
+function StatBox({ value, sub, label, testid, extra }) {
+  return (
+    <div data-testid={testid} style={{ textAlign: "center" }} {...extra}>
+      <b style={{ fontFamily: F_NUM, fontWeight: 700, fontSize: 28, lineHeight: 1, fontVariantNumeric: "lining-nums tabular-nums", display: "flex", alignItems: "baseline", justifyContent: "center", gap: 1, marginBottom: 6 }}>
+        {value}{sub != null && <i style={{ fontStyle: "normal", fontWeight: 400, fontSize: 17, opacity: 0.6 }}>/{sub}</i>}
+      </b>
+      <span style={{ fontSize: 12, opacity: 0.85 }}>{label}</span>
+    </div>
+  );
+}
+function Barcode({ color }) {
+  return <div style={{ height: 66, marginTop: 10, background: `repeating-linear-gradient(90deg,${color} 0 2px,transparent 2px 4px,${color} 4px 5px,transparent 5px 8px)` }} />;
+}
+const cardShadow = "0 2px 0 #EFE3D3, 0 8px 20px rgba(120,80,60,.07)";
+const lbl = (color) => ({ font: `700 10px ${F_MONO}`, letterSpacing: ".12em", color, marginBottom: 6 });
+
+function OutlineRow({ onClick, children, color, testid, disabled }) {
+  return (
+    <button onClick={onClick} disabled={disabled} data-testid={testid}
+      style={{ width: "100%", marginTop: 10, border: `2px solid ${color}`, background: "#fff", color: INK, borderRadius: 12, padding: "11px 12px", font: "700 15px 'Work Sans', sans-serif", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.45 : 1 }}>
+      {children}
+    </button>
+  );
+}
+
+function MonthPathReal({ progress, nextDayNum, onStartDay, accent }) {
   const doneSet = doneDaySet(progress);
   const completedSet = new Set(progress.completed);
   const skippedSet = new Set(progress.skipped || []);
-  const nextDayNum = nextDayFor(progress);
   const nextMonth = Math.floor((Math.min(nextDayNum, TOTAL_DAYS) - 1) / 30);
   const [openMonth, setOpenMonth] = useState(nextMonth);
-  useEffect(() => setOpenMonth(nextMonth), [profile.id, nextMonth]);
-  const [renaming, setRenaming] = useState(false);
-  const [nameVal, setNameVal] = useState("");
-  const displayName = names[profile.id] || profile.label;
-  const ls = liveStreak(progress);
-  const goal = progress.dailyGoal || profile.goal;
-  const xpToday = todayXP(progress);
-  const missionDone = !!(progress.missions || {})[todayStr()];
-  const goalDays = daysBetween(todayStr(), GOAL_DATE);
-  const nextTopic = TOPICS[Math.floor((Math.min(nextDayNum, TOTAL_DAYS) - 1) / 5)];
-  const todaysPhrases = missionPhrases(profile, displayName, progress, todayStr());
-
+  useEffect(() => setOpenMonth(nextMonth), [nextMonth]);
   return (
-    <div className="max-w-lg mx-auto px-4 pb-16">
-      <div className="pt-5 pb-3">
-        <div className="flex items-baseline justify-between mb-3">
-          <h1 className="text-2xl font-extrabold text-slate-100">El Camino</h1>
-          <span className="text-xs font-extrabold text-amber-400" data-testid="countdown">{goalDays > 0 ? `🎯 Meta: ${goalDays} días` : "🎯 ¡Meta cumplida!"}</span>
-        </div>
-        <div className="flex gap-2 mb-3">
-          {allProfiles.map((p) => (
-            <button key={p.id} onClick={() => onSwitch(p.id)} data-profile={p.id}
-              className={`flex-1 rounded-2xl border-2 px-1 py-2 text-center transition-all ${p.id === profile.id ? "border-sky-500 bg-sky-900/40" : "border-slate-700 bg-slate-800 hover:border-slate-500"}`}>
-              <div className="text-xl">{p.emoji}</div>
-              <div className={`text-[11px] font-extrabold ${p.id === profile.id ? "text-sky-300" : "text-slate-400"}`}>{names[p.id] || p.label}</div>
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-sm font-bold text-slate-300">Learning as: {profile.emoji} {displayName}</span>
-          {!renaming ? (
-            <button onClick={() => { setNameVal(displayName); setRenaming(true); }} className="text-xs text-slate-500 font-bold">✏️ rename</button>
-          ) : (
-            <span className="flex gap-1 items-center">
-              <input value={nameVal} onChange={(e) => setNameVal(e.target.value)} className="bg-slate-800 text-slate-100 border-2 border-slate-600 rounded-xl px-2 py-1 text-sm font-bold w-28" />
-              <button onClick={() => { onRename(profile.id, nameVal.trim() || profile.label); setRenaming(false); }} className="text-xs font-extrabold text-emerald-400">Save</button>
-            </span>
-          )}
-        </div>
-
-        <div className="flex gap-2">
-          <div className="flex-1 bg-slate-800 border-2 border-slate-700 rounded-2xl px-3 py-2 text-center" data-testid="streak">
-            <div className={`font-extrabold ${ls.status === "done" ? "text-orange-400" : ls.status === "lost" || ls.status === "new" ? "text-slate-500" : "text-orange-300"}`}>🔥 {ls.streak}{(progress.freezes || 0) > 0 ? <span className="text-sky-300 text-xs"> ❄️{progress.freezes}</span> : null}</div>
-            <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">{ls.status === "risk" ? "Practice today!" : ls.status === "frozen" ? "Frozen" : "Streak"}</div>
-          </div>
-          <div className="flex-1 bg-slate-800 border-2 border-slate-700 rounded-2xl px-2 py-1 flex items-center justify-center gap-2" data-testid="goal">
-            <GoalRing value={xpToday} goal={goal} />
-            <div className="text-left">
-              <div className="font-extrabold text-amber-400 text-sm">{xpToday}/{goal}</div>
-              <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">XP today</div>
-            </div>
-          </div>
-          <div className="flex-1 bg-slate-800 border-2 border-slate-700 rounded-2xl px-3 py-2 text-center">
-            <div className="font-extrabold text-emerald-400">{doneSet.size}/{TOTAL_DAYS}</div>
-            <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">Days</div>
-          </div>
-        </div>
-        {ls.status === "risk" && <p className="text-xs font-extrabold text-orange-300 mt-2 text-center">🔥 Your {ls.streak}-day streak ends tonight. One Misión saves it.</p>}
-
-        {!placement && (
-          <button onClick={onPlacement} data-testid="placement-cta"
-            className="w-full mt-3 rounded-3xl p-4 text-left text-white border-b-4 border-cyan-900 active:border-b-0 active:translate-y-1 transition-all"
-            style={{ background: "linear-gradient(135deg,#0E7490,#0EA5E9)" }}>
-            <div className="text-xs font-extrabold uppercase tracking-widest opacity-90">Start here · {profile.level === "k5" ? "3 min" : "5 min"}</div>
-            <div className="text-lg font-extrabold">📝 Prueba de nivel</div>
-            <div className="text-sm font-semibold opacity-90">Find {profile.level === "k5" ? "his" : "your"} starting point and get a personal plan.</div>
-          </button>
-        )}
-
-        <button onClick={missionDone ? undefined : onMission} disabled={missionDone} data-testid="mission-card"
-          className={`w-full mt-3 rounded-3xl p-4 text-left border-2 transition-all ${missionDone ? "bg-teal-900/40 border-teal-700" : "bg-slate-800 border-teal-500 active:translate-y-0.5"}`}>
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-extrabold uppercase tracking-widest text-teal-300">🎙 Misión del día · say it out loud</div>
-            <div className="text-xs font-extrabold text-teal-300">{missionDone ? "✓ Done" : `+${10 * todaysPhrases.length + 10} XP`}</div>
-          </div>
-          <div className="mt-2 grid gap-1">
-            {todaysPhrases.map((ph) => <div key={ph.key} className={`font-extrabold ${missionDone ? "text-teal-400" : "text-slate-100"}`}>“{ph.es}”</div>)}
-          </div>
-        </button>
-
-        <div className="mt-3 rounded-3xl p-4 border-2 border-violet-500 bg-slate-800" data-testid="tutor-card">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-extrabold uppercase tracking-widest text-violet-300">🤖 Tu tutor{tutorReady() ? ` · made for ${displayName}` : ""}</div>
-            {!tutorReady() && <div className="text-[10px] font-extrabold text-slate-500 uppercase">AI not connected</div>}
-          </div>
-          <div className="grid grid-cols-2 gap-2 mt-3">
-            <button onClick={onTutor} data-testid="tutor-session" className="py-3 rounded-2xl bg-violet-600 border-b-4 border-violet-900 text-white font-extrabold text-sm active:border-b-0 active:translate-y-1">🎯 {tutorReady() ? "Sesión para ti" : "Repaso inteligente"}</button>
-            <button onClick={onConversa} data-testid="conversa-btn" className="py-3 rounded-2xl bg-fuchsia-600 border-b-4 border-fuchsia-900 text-white font-extrabold text-sm active:border-b-0 active:translate-y-1">💬 Conversa</button>
-          </div>
-        </div>
-
-        {nextDayNum <= TOTAL_DAYS && (
-          <button onClick={() => onStartDay(nextDayNum)} data-testid="continue"
-            className="w-full mt-3 rounded-3xl p-4 text-left text-white border-b-4 active:border-b-0 active:translate-y-1 transition-all"
-            style={{ backgroundColor: nextTopic ? nextTopic.color : "#1B3A6B", borderColor: "rgba(0,0,0,.35)" }}>
-            <div className="text-xs font-extrabold uppercase tracking-widest opacity-80">▶ Next lesson · Day {nextDayNum}</div>
-            <div className="text-lg font-extrabold">{nextTopic ? nextTopic.title : ""}</div>
-          </button>
-        )}
-
-        <div className="grid grid-cols-2 gap-2 mt-2">
-          <button onClick={onPlan} className="py-2.5 rounded-2xl border-2 border-orange-700 bg-orange-900/40 text-orange-300 font-extrabold text-sm" data-testid="plan-btn">🧭 Mi plan</button>
-          <button onClick={doneSet.size > 0 ? onPractice : undefined} disabled={doneSet.size === 0}
-            className="py-2.5 rounded-2xl border-2 border-dashed border-sky-600 text-sky-400 font-extrabold text-sm disabled:opacity-40">
-            {srsCount > 0 ? `🎯 Práctica · ${srsCount}` : "🔄 Práctica"}
-          </button>
-        </div>
-
-        <FamilyLeague progressMap={progressMap} names={names} currentId={profile.id} />
-
-        {(reviewCount > 0 || tutorReady()) && (
-          <button onClick={onReview} data-testid="review-btn"
-            className="w-full mt-3 py-2.5 rounded-2xl border-2 border-pink-600 bg-pink-900/30 text-pink-200 font-extrabold text-sm">
-            👩‍🏫 Revisión de Mamá{reviewCount > 0 ? ` · ${reviewCount} ${reviewCount === 1 ? "nueva" : "nuevas"}` : ""}
-          </button>
-        )}
-        <button onClick={onProtocol}
-          className="w-full mt-3 py-3 rounded-2xl font-extrabold text-white border-b-4 border-orange-800 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-2"
-          style={{ background: "linear-gradient(135deg,#B45309,#D97706)" }}>
-          🏡 Protocolo Familiar {protocol ? `· ${Object.keys(protocol.signed || {}).length}/6${protocol.streak ? " · 🔥" + protocol.streak : ""}` : ""}
-        </button>
-        <div className="mt-2 grid gap-2">
-          {(profile.level === "k5" || profile.id === "papa") && (
-            <button onClick={() => onArcade("robo")}
-              className="w-full py-3 rounded-2xl font-extrabold text-white border-b-4 border-violet-800 active:border-b-0 active:translate-y-1 transition-all"
-              style={{ background: "linear-gradient(135deg,#7C3AED,#A855F7)" }}>
-              🤖 Robo-Amigos · ¡palabras al rescate!
-            </button>
-          )}
-          {profile.level !== "k5" && (
-            <button onClick={() => onArcade("tour")}
-              className="w-full py-3 rounded-2xl font-extrabold text-white border-b-4 border-sky-800 active:border-b-0 active:translate-y-1 transition-all"
-              style={{ background: "linear-gradient(135deg,#0C4A6E,#0EA5E9)" }}>
-              🌍 Vuelta al Mundo · word rush por 8 ciudades
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div style={{ marginTop: 22 }}>
+      <div style={lbl(accent)}>EL CAMINO · 90 DÍAS</div>
       {MONTHS.map((month, mi) => {
         const monthDays = Array.from({ length: 30 }, (_, i) => mi * 30 + i + 1);
         const doneCount = monthDays.filter((d) => doneSet.has(d)).length;
         const open = openMonth === mi;
         return (
-          <div key={mi} className="mt-4">
-            <button onClick={() => setOpenMonth(open ? -1 : mi)} className="w-full rounded-3xl px-5 py-4 text-white text-left" style={{ backgroundColor: month.color }}>
-              <div className="flex items-center justify-between">
+          <div key={mi} style={{ marginTop: 10 }}>
+            <button onClick={() => setOpenMonth(open ? -1 : mi)} style={{ width: "100%", borderRadius: 16, padding: "12px 16px", textAlign: "left", background: "#FFFDF6", border: 0, boxShadow: cardShadow, color: INK, cursor: "pointer" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div>
-                  <div className="text-lg font-extrabold">{month.name}</div>
-                  <div className="text-xs opacity-90 font-semibold">{doneCount}/30 days</div>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>{month.name}</div>
+                  <div style={{ fontSize: 12, color: MUTED }}>{doneCount}/30 days</div>
                 </div>
-                <div className="text-2xl">{open ? "▾" : "▸"}</div>
+                <div style={{ font: `700 14px ${F_MONO}`, color: accent }}>{open ? "−" : "+"}</div>
               </div>
-              <div className="mt-2 h-2 bg-white/25 rounded-full overflow-hidden"><div className="h-full bg-white rounded-full" style={{ width: `${(doneCount / 30) * 100}%` }} /></div>
+              <div style={{ marginTop: 8, height: 6, background: "#F1E8DB", borderRadius: 6, overflow: "hidden" }}><div style={{ height: "100%", width: `${(doneCount / 30) * 100}%`, background: accent, borderRadius: 6 }} /></div>
             </button>
             {open && (
-              <div className="mt-3 grid gap-3">
+              <div className="grid gap-3" style={{ marginTop: 10 }}>
                 {month.topics.map((topic, ti) => {
                   const base = (mi * 6 + ti) * 5;
                   return (
-                    <div key={ti} className="bg-slate-800 border-2 border-slate-700 rounded-3xl p-4">
-                      <div className="font-extrabold text-slate-100 mb-0.5">Week {mi * 6 + ti + 1}: {topic.title}</div>
-                      <div className="text-xs text-slate-400 font-semibold mb-3">Learn · Build · Patterns · Gauntlet · 🎙 Checkpoint</div>
+                    <div key={ti} style={{ background: "#fff", borderRadius: 16, padding: 14, boxShadow: cardShadow }}>
+                      <div style={{ fontWeight: 700, color: INK, marginBottom: 2 }}>Week {mi * 6 + ti + 1}: {topic.title}</div>
+                      <div style={{ fontSize: 12, color: MUTED, marginBottom: 10 }}>Learn · Build · Patterns · Gauntlet · Checkpoint</div>
                       <div className="flex gap-2">
                         {[1, 2, 3, 4, 5].map((n) => {
                           const dnum = base + n;
@@ -3793,7 +4006,7 @@ function Home({ profile, names, progress, progressMap, allProfiles, placement, o
                                 : isNext ? "bg-amber-400 border-amber-600 text-amber-950 animate-pulse"
                                 : "bg-slate-800 border-slate-700 text-slate-300 cursor-not-allowed"
                               } ${!locked ? "active:border-b-0 active:translate-y-1" : ""}`}>
-                              {done ? "✓" : skipped ? "⏩" : locked ? "🔒" : n === 5 ? "🎙" : "D" + dnum}
+                              {done ? "✓" : skipped ? "⏩" : locked ? "·" : "D" + dnum}
                             </button>
                           );
                         })}
@@ -3806,21 +4019,1604 @@ function Home({ profile, names, progress, progressMap, allProfiles, placement, o
           </div>
         );
       })}
+    </div>
+  );
+}
 
-      {doneSet.size === TOTAL_DAYS && (
-        <div className="mt-8 bg-teal-600 text-white rounded-3xl p-6 text-center">
-          <div className="text-5xl mb-2">🎓</div>
-          <div className="text-xl font-extrabold mb-1">¡Felicidades, {displayName}!</div>
-          <p className="text-sm opacity-90 font-medium">90 days done. Final exam: a full family dinner, en español. Mamá is the judge.</p>
+function ExtrasRow({ profile, protocol, onProtocol, onArcade, onReview, reviewCount, color, onParents }) {
+  return (
+    <div style={{ marginTop: 6 }}>
+      <OutlineRow onClick={onParents} color={color} testid="parents-btn">Para papás · weekly report and settings</OutlineRow>
+      {(reviewCount > 0 || tutorReady()) && (
+        <OutlineRow onClick={onReview} color={color} testid="review-btn">Revisión de Mamá{reviewCount > 0 ? ` · ${reviewCount} ${reviewCount === 1 ? "nueva" : "nuevas"}` : ""}</OutlineRow>
+      )}
+      <OutlineRow onClick={onProtocol} color={color}>Protocolo Familiar {protocol ? `· ${Object.keys(protocol.signed || {}).length}/6` : ""}</OutlineRow>
+      {profile.id === "papa" && <OutlineRow onClick={() => onArcade("robo")} color={color}>Robo-Amigos · Liam's word game</OutlineRow>}
+      {profile.level !== "k5" && <OutlineRow onClick={() => onArcade("tour")} color={color}>Vuelta al Mundo · word rush</OutlineRow>}
+    </div>
+  );
+}
+
+// ---------- JOURNAL HOME (Papá, Milani, Madison) ----------
+function JournalHome(props) {
+  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, soundOn, onSound, onStories, onSounds, dinner, onDinner } = props;
+  const th = themeOf(profile.id);
+  const displayName = names[profile.id] || profile.label;
+  const doneSet = doneDaySet(progress);
+  const nextDayNum = nextDayFor(progress);
+  const ls = liveStreak(progress);
+  const goal = progress.dailyGoal || profile.goal;
+  const xpToday = todayXP(progress);
+  const lit = dailyLit(xpToday, goal);
+  const missionDone = !!(progress.missions || {})[todayStr()];
+  const goalDays = daysBetween(todayStr(), GOAL_DATE);
+  const nextTopic = TOPICS[Math.floor((Math.min(nextDayNum, TOTAL_DAYS) - 1) / 5)];
+  const phrases = missionPhrases(profile, displayName, progress, todayStr());
+  const dayShown = Math.min(nextDayNum, TOTAL_DAYS);
+  const streakLabel = ls.status === "risk" ? "¡Practica hoy!" : ls.status === "frozen" ? "racha protegida" : "días seguidos";
+  return (
+    <div data-testid="home" data-theme={profile.id} style={{ maxWidth: 520, margin: "0 auto", background: PAGE, minHeight: "100vh", fontFamily: "'Work Sans', system-ui, sans-serif", color: INK }}>
+      <div style={{ background: th.cover, color: th.ink, padding: "24px 20px 20px", position: "relative" }}>
+        {th.notes && displayName.length <= 8 && <CoverNotes color={th.ink} />}
+        <TopButtons ink={th.ink} onSwitch={onSwitch} soundOn={soundOn} onSound={onSound} />
+        <div style={{ font: `700 11px ${F_MONO}`, letterSpacing: ".14em", opacity: 0.75, position: "relative" }}>PASAPORTE · {(displayName || th.word).toUpperCase()}</div>
+        <h1 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 40, lineHeight: 1.05, margin: "6px 0 0", position: "relative", width: "fit-content" }}>{displayName}</h1>
+        <div data-testid="countdown" style={{ fontSize: 13, opacity: 0.85, marginTop: 4, position: "relative", width: "fit-content" }}>
+          Día {dayShown} de {TOTAL_DAYS}{profile.id === "papa" ? (goalDays > 0 ? ` · Meta: ${goalDays} días` : " · ¡Meta cumplida!") : ""}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginTop: 16, position: "relative" }}>
+          <StatBox testid="streak" value={ls.streak} label={streakLabel} extra={{ "data-streak": ls.streak, "data-status": ls.status, "data-freezes": progress.freezes || 0 }} />
+          <StatBox value={doneSet.size} sub={TOTAL_DAYS} label="destinos" />
+          <StatBox value={lit} sub={DAILY_KEYS} label="teclas hoy" />
+        </div>
+        <div data-testid="goal" data-xp={xpToday} data-goal={goal} style={{ marginTop: 14, background: th.panel, borderRadius: 14, padding: "10px 12px", position: "relative" }}>
+          <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".14em", opacity: 0.85, marginBottom: 6 }}>MI TECLADO DE HOY</div>
+          <PianoKeys n={DAILY_KEYS} lit={lit} color="#FFE08A" height={54} edge={th.keyEdge} blackColor={profile.id === "papa" ? "#16294A" : "#5B4752"} testid="daily-keys" />
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginTop: 6, opacity: 0.92, gap: 8 }}>
+            <span>{lit >= DAILY_KEYS ? "¡Bravo! Teclado completo." : `Faltan ${DAILY_KEYS - lit} teclas. Cada respuesta suma.`}</span>
+            <span style={{ fontFamily: F_MONO, whiteSpace: "nowrap" }}>{xpToday}/{goal} XP</span>
+          </div>
+        </div>
+        {(progress.freezes || 0) > 0 && <div style={{ fontSize: 11, opacity: 0.8, marginTop: 8, position: "relative" }}>Protección de racha: {progress.freezes} guardada{progress.freezes > 1 ? "s" : ""}. Te salva si un día no puedes practicar.</div>}
+      </div>
+      <svg width="100%" height="12" viewBox="0 0 390 12" preserveAspectRatio="none" style={{ display: "block" }} aria-hidden="true">
+        <path d={"M0 0 H390 V2 " + Array.from({ length: 20 }, (_, i) => `A10 10 0 0 1 ${390 - (i + 1) * 19.5} 2`).join(" ") + " Z"} fill={th.cover} />
+      </svg>
+
+      <div style={{ padding: "12px 18px 40px" }}>
+        {ls.status === "risk" && <p data-testid="risk" style={{ fontSize: 13, fontWeight: 700, color: th.name, textAlign: "center", margin: "0 0 10px" }}>Tu racha de {ls.streak} {ls.streak === 1 ? "día" : "días"} termina esta noche. Una Misión la salva.</p>}
+
+        {!placement && (
+          <button onClick={onPlacement} data-testid="placement-cta" style={{ width: "100%", textAlign: "left", border: `2px dashed ${th.name}`, background: "#fff", borderRadius: 16, padding: "14px 16px", marginBottom: 14, cursor: "pointer", color: INK }}>
+            <div style={lbl(th.name)}>EMPIEZA AQUÍ · {profile.level === "k5" ? "3 MIN" : "5 MIN"}</div>
+            <div style={{ fontFamily: F_SERIF, fontSize: 21 }}>Prueba de nivel</div>
+            <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>Find your starting point and get a personal plan.</div>
+          </button>
+        )}
+
+        <button onClick={missionDone ? undefined : onMission} disabled={missionDone} data-testid="mission-card" data-done={missionDone ? "1" : "0"}
+          style={{ display: "flex", width: "100%", textAlign: "left", background: "#fff", borderRadius: 16, boxShadow: cardShadow, overflow: "hidden", border: 0, padding: 0, cursor: missionDone ? "default" : "pointer", color: INK }}>
+          <div style={{ flex: 1, padding: "14px 14px 14px 16px", borderRight: "2px dashed #E3D7C2" }}>
+            <div style={lbl(th.kind === "journal" && profile.id === "papa" ? "#1F3A5F" : th.ink)}>PASE DE ABORDAR · MISIÓN DE HOY</div>
+            {phrases.map((ph) => <p key={ph.key} data-phrase="1" style={{ fontWeight: 700, fontSize: 16, padding: "3px 0", margin: 0, color: missionDone ? MUTED : INK }}>{ph.es}</p>)}
+            <div style={{ marginTop: 10, width: "100%", borderRadius: 10, padding: 12, background: missionDone ? "#F1E8DB" : th.btn, color: th.btnInk, font: "700 15px 'Work Sans', sans-serif", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              {missionDone ? "✓ Done · misión cumplida" : (<><MicIcon /> Decirlo en voz alta</>)}
+            </div>
+          </div>
+          <div style={{ width: 74, padding: "14px 8px", textAlign: "center", background: "#FFFBF3" }}>
+            <div style={lbl(profile.id === "papa" ? "#1F3A5F" : th.ink)}>ASIENTO</div>
+            <b style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 26, color: profile.id === "papa" ? "#1F3A5F" : th.ink }}>{dayShown}{th.seat}</b>
+            <Barcode color="#6A5560" />
+            {!missionDone && <div style={{ font: `700 9px ${F_MONO}`, color: MUTED, marginTop: 6 }}>+{10 * phrases.length + 10} XP</div>}
+          </div>
+        </button>
+
+        {nextDayNum <= TOTAL_DAYS && (
+          <button onClick={() => onStartDay(nextDayNum)} data-testid="continue"
+            style={{ display: "block", width: "100%", textAlign: "left", marginTop: 14, background: th.nx, color: th.nxInk, borderRadius: 16, padding: "14px 16px", border: 0, cursor: "pointer" }}>
+            <div style={{ ...lbl(th.nxInk), opacity: 0.85, marginBottom: 4 }}>PRÓXIMO DESTINO · DÍA {nextDayNum}</div>
+            <div style={{ fontFamily: F_SERIF, fontSize: 20, lineHeight: 1.2 }}>{nextTopic ? nextTopic.title : ""}</div>
+          </button>
+        )}
+
+        <div style={{ marginTop: 14 }} data-testid="tutor-card">
+          <div style={{ ...lbl(profile.id === "papa" ? "#1F3A5F" : th.ink), display: "flex", justifyContent: "space-between" }}>
+            <span>TU GUÍA</span>
+            <span style={{ color: MUTED }}>{tutorReady() ? `MADE FOR ${displayName.toUpperCase()}` : "AI NOT CONNECTED"}</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <button onClick={onTutor} data-testid="tutor-session" style={{ border: `2px solid ${th.btn}`, background: "#fff", color: profile.id === "papa" ? "#1F3A5F" : th.ink, borderRadius: 12, padding: 12, font: "700 15px 'Work Sans', sans-serif", cursor: "pointer" }}>{tutorReady() ? "Sesión para ti" : "Repaso inteligente"}</button>
+            <button onClick={onConversa} data-testid="conversa-btn" style={{ border: `2px solid ${th.btn}`, background: "#fff", color: profile.id === "papa" ? "#1F3A5F" : th.ink, borderRadius: 12, padding: 12, font: "700 15px 'Work Sans', sans-serif", cursor: "pointer" }}>Conversa</button>
+            <button onClick={onStories} data-testid="stories-btn" style={{ border: `2px solid ${th.btn}`, background: th.btn, color: th.btnInk, borderRadius: 12, padding: 12, font: "700 15px 'Work Sans', sans-serif", cursor: "pointer" }}>Cuentos</button>
+            <button onClick={onSounds} data-testid="sounds-btn" style={{ border: `2px solid ${th.btn}`, background: th.btn, color: th.btnInk, borderRadius: 12, padding: 12, font: "700 15px 'Work Sans', sans-serif", cursor: "pointer" }}>Mis sonidos</button>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+          <button onClick={onPlan} data-testid="plan-btn" style={{ border: 0, background: "#F1E8DB", color: INK, borderRadius: 12, padding: 11, font: "700 14px 'Work Sans', sans-serif", cursor: "pointer" }}>Mi plan</button>
+          <button onClick={doneSet.size > 0 ? onPractice : undefined} disabled={doneSet.size === 0} style={{ border: 0, background: "#F1E8DB", color: INK, borderRadius: 12, padding: 11, font: "700 14px 'Work Sans', sans-serif", cursor: doneSet.size ? "pointer" : "default", opacity: doneSet.size ? 1 : 0.45 }}>
+            {srsCount > 0 ? `Práctica · ${srsCount}` : "Práctica"}
+          </button>
+        </div>
+
+        <DinnerCard names={names} dinner={dinner} onToggle={onDinner} accent={profile.id === "papa" ? "#1F3A5F" : th.ink} />
+        <StampRow progress={progress} color={profile.id === "papa" ? "#1F3A5F" : th.ink} notes={th.notes} />
+        <FamilyBoard progressMap={progressMap} names={names} currentId={profile.id} />
+        <ExtrasRow {...props} color={th.btn} />
+        <MonthPathReal progress={progress} nextDayNum={nextDayNum} onStartDay={onStartDay} accent={th.name} />
+        {doneSet.size === TOTAL_DAYS && (
+          <div style={{ marginTop: 20, background: th.nx, color: th.nxInk, borderRadius: 16, padding: 20, textAlign: "center" }}>
+            <div style={{ fontFamily: F_SERIF, fontSize: 22 }}>¡Felicidades, {displayName}!</div>
+            <p style={{ fontSize: 13 }}>90 days done. Final exam: a full family dinner, en español. Mamá is the judge.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- ESTADIO LIAM ----------
+const CARD_CHARS = [
+  { name: "Robo", pos: "RECEPTOR", color: RED, art: () => <RoboIcon size={52} /> },
+  { name: "Rex", pos: "LANZADOR", color: "#2F7FD1", art: () => <DinoArt /> },
+  { name: "Pelota", pos: "JONRÓN", color: "#F2A21B", art: () => <BaseballIcon size={46} /> },
+  { name: "Bate", pos: "BATEADOR", color: "#7A4FC9", art: () => <BatIcon size={50} /> },
+  { name: "Guante", pos: "SHORT", color: "#2E9E5B", art: () => <GloveIcon size={50} /> },
+  { name: "Cohete", pos: "CORREDOR", color: "#E06A2B", art: () => <RocketArt /> },
+  { name: "Bolt", pos: "1ª BASE", color: "#0E8A9E", art: () => <TruckArt /> },
+  { name: "Tito", pos: "JARDINERO", color: "#C2417B", art: () => <TurtleArt /> },
+  { name: "Leo", pos: "CAPITÁN", color: "#D9A11A", art: () => <LionArt /> },
+  { name: "Estrella", pos: "MVP", color: NAVY, art: () => <StarArt /> },
+];
+const CARD_TIERS = ["", "PLATA", "ORO"];
+const cardFor = (i) => ({ ...CARD_CHARS[i % 10], tier: CARD_TIERS[Math.floor(i / 10) % 3], n: i + 1 });
+function DinoArt() { return (<svg width="54" height="44" viewBox="0 0 64 50" aria-hidden="true"><path d="M6 40 C10 30 18 26 26 26 L34 26 C36 14 42 6 52 6 C59 6 62 11 62 16 C62 21 58 23 53 23 L48 23 L48 30 C48 38 42 42 34 42 L32 48 L26 48 L27 42 L18 42 L16 48 L10 48 L12 41 C9 41 7 41 6 40 Z" fill="#4FBF7A" stroke={NAVY} strokeWidth="4" strokeLinejoin="round" /><path d="M44 8 C46 2 58 2 60 8 L63 9 L62 12 L44 11 Z" fill="#2F7FD1" stroke={NAVY} strokeWidth="3" strokeLinejoin="round" /><circle cx="53" cy="14" r="2.6" fill={NAVY} /></svg>); }
+function RocketArt() { return (<svg width="44" height="50" viewBox="0 0 44 52" aria-hidden="true"><path d="M22 3 C32 12 34 24 31 36 L13 36 C10 24 12 12 22 3 Z" fill="#fff" stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /><circle cx="22" cy="20" r="5" fill="#7FC8F0" stroke={NAVY} strokeWidth="3" /><path d="M13 30 L5 40 L13 38 Z M31 30 L39 40 L31 38 Z" fill={RED} stroke={NAVY} strokeWidth="3" strokeLinejoin="round" /><path d="M16 38 C17 45 22 49 22 49 C22 49 27 45 28 38 Z" fill={YEL} stroke={NAVY} strokeWidth="3" strokeLinejoin="round" /></svg>); }
+function TruckArt() { return (<svg width="56" height="40" viewBox="0 0 60 42" aria-hidden="true"><rect x="3" y="10" width="32" height="20" rx="3" fill={YEL} stroke={NAVY} strokeWidth="3.5" /><path d="M35 16 H47 L56 24 V30 H35 Z" fill="#2F7FD1" stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /><rect x="40" y="19" width="7" height="5" fill="#BFE6FF" /><circle cx="14" cy="32" r="6" fill="#fff" stroke={NAVY} strokeWidth="3.5" /><circle cx="46" cy="32" r="6" fill="#fff" stroke={NAVY} strokeWidth="3.5" /></svg>); }
+function TurtleArt() { return (<svg width="56" height="40" viewBox="0 0 60 42" aria-hidden="true"><path d="M10 30 C10 14 22 8 30 8 C40 8 50 14 50 30 Z" fill="#4FBF7A" stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /><path d="M20 14 L30 22 L40 14 M30 22 V30" stroke={NAVY} strokeWidth="2.5" fill="none" /><circle cx="54" cy="26" r="5" fill="#9BE0B4" stroke={NAVY} strokeWidth="3" /><path d="M14 30 V37 M24 30 V37 M36 30 V37 M46 30 V37" stroke={NAVY} strokeWidth="4" strokeLinecap="round" /></svg>); }
+function LionArt() { return (<svg width="50" height="50" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="21" fill="#E39A2E" stroke={NAVY} strokeWidth="3.5" /><circle cx="25" cy="27" r="13" fill={YEL} stroke={NAVY} strokeWidth="3" /><circle cx="20" cy="24" r="2" fill={NAVY} /><circle cx="30" cy="24" r="2" fill={NAVY} /><path d="M22 31 C24 33 26 33 28 31" stroke={NAVY} strokeWidth="2.5" fill="none" strokeLinecap="round" /></svg>); }
+function StarArt() { return (<svg width="50" height="50" viewBox="0 0 50 50" aria-hidden="true"><path d="M25 4 L31 18 L46 19 L35 29 L38 45 L25 37 L12 45 L15 29 L4 19 L19 18 Z" fill={YEL} stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" /></svg>); }
+function BaseballCard({ i, rot = 0, big }) {
+  const c = cardFor(i);
+  const w = big ? 150 : 98;
+  return (
+    <div data-card={i} style={{ width: w, background: "#fff", border: `4px solid ${NAVY}`, borderRadius: 12, overflow: "hidden", boxShadow: `0 4px 0 ${NAVY}`, transform: `rotate(${rot}deg)`, flexShrink: 0 }}>
+      <div style={{ background: c.color, color: "#fff", font: `700 9px ${F_MONO}`, letterSpacing: ".1em", padding: "3px 6px", display: "flex", justifyContent: "space-between" }}><span>★ {c.pos}</span>{c.tier && <span>{c.tier}</span>}</div>
+      <div style={{ height: big ? 110 : 72, display: "flex", alignItems: "center", justifyContent: "center", background: c.tier === "ORO" ? "#FFF1C2" : c.tier === "PLATA" ? "#EEF1F6" : "#FFF8E7", borderTop: `3px solid ${NAVY}`, borderBottom: `3px solid ${NAVY}` }}><div style={{ transform: big ? "scale(1.45)" : undefined }}>{c.art()}</div></div>
+      <div style={{ background: c.color, color: "#fff", fontWeight: 700, fontSize: big ? 18 : 14, textAlign: "center", padding: "3px 0" }}>{c.name} <span style={{ font: `400 10px ${F_MONO}`, opacity: 0.85 }}>#{c.n}</span></div>
+    </div>
+  );
+}
+
+// ballpark drawing: fan-shaped field, crowd, lights, lit bases, runner
+const BP = (() => {
+  const AX = 175, AY = 252;
+  const pt = (r, a) => [AX + r * Math.sin((a * Math.PI) / 180), AY - r * Math.cos((a * Math.PI) / 180)];
+  let seed = 6; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const cols = [RED, YEL, "#2F7FD1", "#FFFFFF", "#F7A6C1", "#7ED6A0", "#F2A21B"];
+  const crowd = [];
+  [241, 251, 261, 271].forEach((r) => { for (let a = -52; a <= 52; a += 4.2 + rnd() * 0.6) { const [x, y] = pt(r, a); crowd.push([x, y, cols[Math.floor(rnd() * cols.length)]]); } });
+  return { AX, AY, pt, crowd };
+})();
+const BASES = [[175, 236], [239, 176], [175, 112], [111, 176]]; // home, 1st, 2nd, 3rd
+function Runner({ x, y, home }) {
+  return (
+    <g transform={`translate(${x - 14} ${y - 46})`} stroke={NAVY} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      {!home && <path d="M-14 8 H-30 M-12 18 H-26 M-16 28 H-28" stroke="#FFFFFF" strokeWidth="3.5" />}
+      <path d="M10 40 L2 52 L-6 50" fill="none" strokeWidth="5" />
+      <path d="M14 40 L26 48 L30 58" fill="none" strokeWidth="5" />
+      <path d="M4 22 C2 14 6 10 13 10 C21 10 25 14 23 22 L22 40 L6 40 Z" fill="#FFFFFF" />
+      <path d="M7 40 H21 L22 44 H6 Z" fill={RED} />
+      <text x="14" y="33" textAnchor="middle" fontFamily={F_NUM} fontWeight="700" fontSize="11" fill={RED} stroke="none">6</text>
+      <path d="M5 16 L-6 26 L-2 30" fill="none" strokeWidth="4.5" /><path d="M22 16 L32 10 L36 2" fill="none" strokeWidth="4.5" />
+      <circle cx="14" cy="-1" r="10" fill="#F2C9A0" />
+      <path d="M4 -3 C4 -14 24 -14 24 -4 Z" fill={RED} /><path d="M22 -5 L32 -3 L31 0 L21 -1 Z" fill={RED} />
+      <circle cx="18" cy="0" r="1.6" fill={NAVY} stroke="none" /><path d="M15 5 C17 7 20 7 21 5" fill="none" strokeWidth="2" />
+    </g>
+  );
+}
+function Ballpark({ bases }) {
+  const { AX, AY, pt, crowd } = BP;
+  const c12 = pt(230, -45), c22 = pt(230, 45);
+  const f = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+  const at = bases >= 4 ? BASES[0] : BASES[bases];
+  const litBase = (k) => bases >= k;
+  return (
+    <svg viewBox="0 0 350 262" style={{ width: "100%", maxWidth: 350, display: "block", margin: "0 auto" }} data-testid="ballpark" data-bases={bases}>
+      <defs>
+        <clipPath id="bpfan"><path d={`M${AX} ${AY} L${f(c12)} A230 230 0 0 1 ${f(c22)} Z`} /></clipPath>
+        <clipPath id="bpvb"><rect width="350" height="262" /></clipPath>
+      </defs>
+      <g clipPath="url(#bpvb)">
+        {[24, 326].map((x) => (
+          <g key={x} transform={`translate(${x} 18)`}><rect x="-1.5" y="10" width="3" height="40" fill={NAVY} /><rect x="-14" y="0" width="28" height="13" rx="3" fill={NAVY} />{[0, 1, 2, 3].map((i) => <circle key={i} cx={-9 + i * 6} cy="6.5" r="2.2" fill="#FFE27A" />)}</g>
+        ))}
+        <path d={`M${f(pt(232, -60))} A232 232 0 0 1 ${f(pt(232, 60))} L${f(pt(285, 60))} A285 285 0 0 0 ${f(pt(285, -60))} Z`} fill="#2E5E4A" />
+        {crowd.map(([x, y, c], i) => <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r="4.2" fill={c} />)}
+      </g>
+      <g clipPath="url(#bpfan)">
+        <rect width="350" height="262" fill="#52B970" />
+        {Array.from({ length: 30 }, (_, i) => <rect key={i} x={-200 + i * 24} y="-50" width="12" height="400" fill="#46A862" transform="rotate(30 175 150)" />)}
+        <path d={`M${f(pt(222, -50))} A222 222 0 0 1 ${f(pt(222, 50))}`} fill="none" stroke="#D9A066" strokeWidth="14" />
+        <circle cx="175" cy="168" r="94" fill="#D9A066" />
+        <path d="M175 126 L225 176 L175 226 L125 176 Z" fill="#5CC27C" />
+        <circle cx="175" cy="240" r="20" fill="#D9A066" />
+      </g>
+      <path d={`M${AX} ${AY} L${f(c12)} A230 230 0 0 1 ${f(c22)} Z`} fill="none" stroke={NAVY} strokeWidth="5" strokeLinejoin="round" />
+      <path d={`M${AX} ${AY - 2} L${(c12[0] + 5).toFixed(1)} ${(c12[1] + 5).toFixed(1)} M${AX} ${AY - 2} L${(c22[0] - 5).toFixed(1)} ${(c22[1] + 5).toFixed(1)}`} stroke="#FFFFFF" strokeWidth="3" />
+      <circle cx="175" cy="180" r="11" fill="#E0B07A" stroke={NAVY} strokeWidth="3" /><rect x="170" y="178" width="10" height="3.5" rx="1" fill="#fff" />
+      <path d="M175 236 L239 176 L175 112 L111 176 L175 236" fill="none" stroke="#FFFFFF" strokeWidth="5" strokeDasharray="1 9" strokeLinecap="round" />
+      {[1, 2, 3].map((k) => {
+        const [x, y] = BASES[k];
+        const on = litBase(k);
+        return (
+          <g key={k}>
+            {on && <circle cx={x} cy={y} r="17" fill="#FFE27A" opacity=".55" />}
+            <rect x={x - 10} y={y - 10} width="20" height="20" rx="3" transform={`rotate(45 ${x} ${y})`} fill={on ? YEL : "#FFFFFF"} stroke={NAVY} strokeWidth="3.5" data-base={k} data-lit={on ? "1" : "0"} />
+          </g>
+        );
+      })}
+      {bases >= 4 && <circle cx="175" cy="242" r="20" fill="#FFE27A" opacity=".6" />}
+      <path d="M164 234 H186 V241 L175 250 L164 241 Z" fill={bases >= 4 ? YEL : "#FFFFFF"} stroke={NAVY} strokeWidth="3.5" strokeLinejoin="round" />
+      <Runner x={at[0]} y={at[1]} home={bases === 0} />
+    </svg>
+  );
+}
+const DOW = ["L", "M", "M", "J", "V", "S", "D"];
+function weekRunDays(p) {
+  const start = parseLocal(mondayOf(new Date()));
+  const today = todayStr();
+  return DOW.map((d, i) => { const dt = new Date(start); dt.setDate(start.getDate() + i); const key = localDate(dt); return { d, key, runs: (p.runlog || {})[key], today: key === today, future: key > today }; });
+}
+function baseMessage(b) {
+  if (b >= 4) return <>¡Llegaste a <b style={{ color: RED }}>home</b>! Meta de hoy cumplida.</>;
+  if (b === 0) return <>¡Batea! Cada respuesta te lleva a <b style={{ color: RED }}>1ª base</b>.</>;
+  return <>¡Llegaste a <b style={{ color: RED }}>{b}ª base</b>! {b === 3 ? "Una más y llegas a " : "Sigue a "}<b style={{ color: RED }}>{b === 3 ? "home" : `${b + 1}ª base`}</b></>;
+}
+function StadiumHome(props) {
+  const { profile, names, progress, progressMap, placement, onSwitch, onStartDay, onPractice, srsCount, onPlacement, onPlan, onMission, onTutor, onConversa, onArcade, soundOn, onSound, onStories, onSounds, dinner, onDinner } = props;
+  const displayName = names[profile.id] || profile.label;
+  const doneSet = doneDaySet(progress);
+  const nextDayNum = nextDayFor(progress);
+  const ls = liveStreak(progress);
+  const goal = progress.dailyGoal || profile.goal;
+  const xpToday = todayXP(progress);
+  const bases = basesFor(xpToday, goal);
+  const missionDone = !!(progress.missions || {})[todayStr()];
+  const phrases = missionPhrases(profile, displayName, progress, todayStr());
+  const days = weekRunDays(progress);
+  const cards = Math.min(30, (progress.completed || []).length);
+  const shown = Array.from({ length: Math.min(3, cards) }, (_, k) => cards - Math.min(3, cards) + k);
+  const big = { border: `4px solid ${NAVY}`, borderRadius: 26, color: NAVY, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, boxShadow: `0 6px 0 ${NAVY}`, width: "100%", fontFamily: F_NUM, fontWeight: 700, cursor: "pointer" };
+  return (
+    <div data-testid="home" data-theme="k5" style={{ maxWidth: 520, margin: "0 auto", background: "#FFF8E7", minHeight: "100vh", fontFamily: F_NUM, color: NAVY }}>
+      <div style={{ background: "#9ED3F2", padding: "18px 18px 0", position: "relative" }}>
+        <div style={{ background: "#1F4D3A", border: `4px solid ${NAVY}`, borderRadius: 16, color: "#fff", padding: "10px 12px 10px 14px", boxShadow: `0 5px 0 ${NAVY}`, position: "relative" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+            <div>
+              <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".18em", color: "#BFE8CC" }}>ESTADIO</div>
+              <div style={{ fontWeight: 700, fontSize: 30, lineHeight: 1 }}>{displayName}</div>
+              <div data-testid="countdown" style={{ font: `700 9px ${F_MONO}`, letterSpacing: ".12em", color: "#BFE8CC", marginTop: 4 }}>DÍA {Math.min(nextDayNum, TOTAL_DAYS)} DE {TOTAL_DAYS}</div>
+            </div>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <div data-testid="streak" data-streak={ls.streak} data-status={ls.status} data-freezes={progress.freezes || 0} style={{ textAlign: "right" }}>
+                <b style={{ font: `700 26px ${F_MONO}`, color: "#fff", lineHeight: 1 }}>{ls.streak}</b>
+                <span style={{ display: "block", font: `700 9px ${F_MONO}`, letterSpacing: ".1em", color: ls.status === "risk" ? YEL : "#BFE8CC" }}>{ls.status === "risk" ? "¡JUEGA HOY!" : "DÍAS SEGUIDOS"}</span>
+              </div>
+              <div style={{ textAlign: "right" }} data-testid="runs" data-runs={progress.runs || 0}>
+                <b style={{ font: `700 26px ${F_MONO}`, color: YEL, lineHeight: 1 }}>{progress.runs || 0}</b>
+                <span style={{ display: "block", font: `700 9px ${F_MONO}`, letterSpacing: ".1em", color: "#BFE8CC" }}>CARRERAS</span>
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 4, marginTop: 8 }}>
+            {days.map((d) => (
+              <div key={d.key} style={{ background: "#143728", borderRadius: 6, textAlign: "center", padding: "3px 0", outline: d.today ? `2px solid ${YEL}` : "none" }}>
+                <span style={{ display: "block", font: `700 9px ${F_MONO}`, color: "#9FCFB3" }}>{d.d}</span>
+                <b style={{ font: `700 15px ${F_MONO}`, color: d.today ? YEL : "#fff", display: "block", minHeight: 19 }}>{d.runs != null ? d.runs : d.future || d.today ? "" : "0"}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
+          <button onClick={onSound} data-testid="sound" aria-label={soundOn ? "Sound off" : "Sound on"} style={{ border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, borderRadius: 10, width: 36, height: 30, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>{soundOn ? <SpeakerIcon size={16} /> : <MuteIcon size={16} />}</button>
+          <button onClick={onSwitch} data-testid="switch" style={{ border: `2px solid ${NAVY}`, background: "#fff", color: NAVY, borderRadius: 10, height: 30, padding: "0 10px", font: `700 11px ${F_MONO}`, letterSpacing: ".08em", cursor: "pointer" }}>CAMBIAR</button>
+        </div>
+        <Ballpark bases={bases} />
+      </div>
+      <div style={{ padding: "14px 18px 40px" }}>
+        <div data-testid="goal" data-xp={xpToday} data-goal={goal} style={{ textAlign: "center", fontWeight: 700, fontSize: 15, marginBottom: 14 }}>
+          {baseMessage(bases)}
+          <div style={{ font: `400 11px ${F_MONO}`, color: MUTED, marginTop: 2 }}>{xpToday}/{goal} XP hoy</div>
+        </div>
+        {ls.status === "risk" && <p data-testid="risk" style={{ fontSize: 13, fontWeight: 700, color: RED, textAlign: "center", margin: "0 0 10px" }}>Tu racha de {ls.streak} {ls.streak === 1 ? "día" : "días"} termina esta noche. ¡Batea una vez hoy!</p>}
+        {!placement && (
+          <button onClick={onPlacement} data-testid="placement-cta" style={{ ...big, background: "#fff", padding: 12, fontSize: 18, marginBottom: 14, flexDirection: "column", gap: 2 }}>
+            <span style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".14em" }}>EMPIEZA AQUÍ · 3 MIN</span>
+            <span>Prueba de nivel</span>
+            <span style={{ fontSize: 12, fontWeight: 400, color: MUTED }}>Find his starting point and get a personal plan.</span>
+          </button>
+        )}
+        <button onClick={missionDone ? undefined : onMission} disabled={missionDone} data-testid="mission-card" data-done={missionDone ? "1" : "0"}
+          style={{ ...big, background: missionDone ? "#F1E8DB" : YEL, padding: "14px 12px", flexDirection: "column", gap: 6, cursor: missionDone ? "default" : "pointer" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 32 }}><BatIcon size={50} />{missionDone ? "✓ Done" : "¡Al bat!"}</span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            {phrases.map((ph) => <span key={ph.key} data-phrase="1" style={{ fontSize: 14, fontWeight: 700, background: "rgba(255,255,255,.6)", borderRadius: 10, padding: "2px 8px" }}>{ph.es}</span>)}
+          </span>
+        </button>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 16 }}>
+          <button onClick={() => onArcade("robo")} data-testid="jugar" style={{ ...big, background: "#7ED6A0", flexDirection: "column", gap: 4, padding: "12px 6px", fontSize: 22 }}><GloveIcon size={50} /><span>Jugar</span></button>
+          <button onClick={onConversa} data-testid="conversa-btn" style={{ ...big, background: "#F7A6C1", flexDirection: "column", gap: 4, padding: "12px 6px", fontSize: 22 }}><RoboIcon size={50} /><span>Hablar</span></button>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginTop: 14 }}>
+          <button onClick={onStories} data-testid="stories-btn" style={{ ...big, background: "#9ED3F2", padding: "10px 6px", fontSize: 19, boxShadow: `0 4px 0 ${NAVY}`, border: `3px solid ${NAVY}` }}>Cuentos</button>
+          <button onClick={onSounds} data-testid="sounds-btn" style={{ ...big, background: "#FFE08A", padding: "10px 6px", fontSize: 19, boxShadow: `0 4px 0 ${NAVY}`, border: `3px solid ${NAVY}` }}>Sonidos</button>
+        </div>
+        <div data-testid="tutor-card" style={{ marginTop: 14 }}>
+          <button onClick={onTutor} data-testid="tutor-session" style={{ ...big, background: "#fff", padding: 10, fontSize: 17, boxShadow: `0 4px 0 ${NAVY}`, border: `3px solid ${NAVY}` }}>
+            <BaseballIcon size={26} /> {tutorReady() ? "Práctica con Robo" : "Repaso con Robo"}
+            <span style={{ font: `400 9px ${F_MONO}`, color: MUTED }}>{tutorReady() ? `MADE FOR ${displayName.toUpperCase()}` : "AI NOT CONNECTED"}</span>
+          </button>
+        </div>
+        <DinnerCard names={names} dinner={dinner} onToggle={onDinner} accent={NAVY} stadium />
+        <div style={{ font: `700 11px ${F_MONO}`, letterSpacing: ".16em", margin: "18px 0 8px" }}>MIS TARJETAS · {cards} DE 30</div>
+        <div data-testid="cards" data-count={cards} style={{ display: "flex", gap: 12 }}>
+          {shown.map((i, k) => <BaseballCard key={i} i={i} rot={[-3, 2, -1][k]} />)}
+          {Array.from({ length: 3 - shown.length }, (_, k) => (
+            <div key={"e" + k} style={{ width: 98, height: 118, borderRadius: 12, border: `3px dashed #CDBFAA`, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", font: `700 9px ${F_MONO}`, color: "#B5A890" }}>{k === 0 ? <span>TERMINA UN<br />JUEGO</span> : null}</div>
+          ))}
+        </div>
+        {nextDayNum <= TOTAL_DAYS && (
+          <button onClick={() => onStartDay(nextDayNum)} data-testid="continue" style={{ marginTop: 18, width: "100%", display: "flex", alignItems: "center", gap: 12, background: NAVY, color: "#fff", borderRadius: 20, padding: "12px 18px", fontWeight: 700, fontSize: 18, border: 0, cursor: "pointer", fontFamily: F_NUM }}>
+            <BaseballIcon size={30} /><span>Próximo juego</span><b style={{ marginLeft: "auto", fontSize: 22, color: YEL }}>Día {nextDayNum}</b>
+          </button>
+        )}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12 }}>
+          <button onClick={onPlan} data-testid="plan-btn" style={{ border: 0, background: "#F1E8DB", color: NAVY, borderRadius: 12, padding: 11, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: F_NUM }}>Mi plan</button>
+          <button onClick={doneSet.size > 0 ? onPractice : undefined} disabled={doneSet.size === 0} style={{ border: 0, background: "#F1E8DB", color: NAVY, borderRadius: 12, padding: 11, fontWeight: 700, fontSize: 14, cursor: doneSet.size ? "pointer" : "default", opacity: doneSet.size ? 1 : 0.45, fontFamily: F_NUM }}>{srsCount > 0 ? `Práctica · ${srsCount}` : "Práctica"}</button>
+        </div>
+        <FamilyBoard progressMap={progressMap} names={names} currentId={profile.id} balls />
+        <ExtrasRow {...props} color={NAVY} />
+        <MonthPathReal progress={progress} nextDayNum={nextDayNum} onStartDay={onStartDay} accent={NAVY} />
+      </div>
+    </div>
+  );
+}
+
+// ---------- Liam's in-lesson diamond ----------
+function MiniDiamond({ bases, runs }) {
+  const pos = [[30, 50], [50, 30], [30, 10], [10, 30]];
+  return (
+    <div data-testid="hud" data-bases={bases} data-runs={runs} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <svg width="46" height="46" viewBox="0 0 60 60" aria-label={`Base ${bases}`}>
+        <path d="M30 50 L50 30 L30 10 L10 30 Z" fill="#5CC27C" stroke={NAVY} strokeWidth="3" />
+        {[1, 2, 3].map((k) => <rect key={k} x={pos[k][0] - 6} y={pos[k][1] - 6} width="12" height="12" transform={`rotate(45 ${pos[k][0]} ${pos[k][1]})`} fill={bases >= k ? YEL : "#fff"} stroke={NAVY} strokeWidth="2.5" />)}
+        <circle cx={pos[bases][0]} cy={pos[bases][1]} r="5" fill={RED} stroke={NAVY} strokeWidth="2" />
+      </svg>
+      <div style={{ font: `700 10px ${F_MONO}`, color: NAVY, lineHeight: 1.2 }}>CARRERAS<br /><b style={{ fontSize: 18, color: RED }}>{runs}</b></div>
+    </div>
+  );
+}
+function PlayBanner({ kind }) {
+  if (!kind) return null;
+  const txt = { hit: "¡HIT!", strike: "¡STRIKE!", hr: "¡JONRÓN!", foul: "¡FOUL!" }[kind];
+  const bg = { hit: YEL, strike: "#7ED6A0", hr: RED, foul: "#F1E8DB" }[kind];
+  return (
+    <div className="ec-pop" data-testid="play" style={{ position: "fixed", left: 0, right: 0, top: 10, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 40 }}>
+      <div style={{ background: bg, color: kind === "hr" ? "#fff" : NAVY, border: `3px solid ${NAVY}`, borderRadius: 18, padding: "4px 20px", font: `700 ${kind === "hr" ? 30 : 26}px ${F_NUM}`, boxShadow: `0 4px 0 ${NAVY}`, transform: "rotate(-3deg)" }}>{txt}</div>
+    </div>
+  );
+}
+function FloatNote({ color }) {
+  return (
+    <div className="ec-float" style={{ position: "fixed", right: 40, bottom: 140, pointerEvents: "none", zIndex: 40 }}>
+      <svg width="36" height="40" viewBox="-2 -4 30 30" aria-hidden="true"><NoteGlyph x={0} y={0} s={1} color={color} opacity={0.9} /></svg>
+    </div>
+  );
+}
+
+// ---------- toast after reaching the daily goal or earning a stamp ----------
+function GoalToast({ toast, onDone }) {
+  useEffect(() => { if (!toast) return; const t = setTimeout(onDone, 2800); return () => clearTimeout(t); }, [toast]);
+  if (!toast) return null;
+  const st = toast.kind === "stadium";
+  return (
+    <div data-testid="toast" className="ec-pop" style={{ position: "fixed", top: 14, left: 0, right: 0, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 60 }}>
+      <div style={{ background: st ? YEL : "#fff", color: st ? NAVY : INK, border: st ? `3px solid ${NAVY}` : "0", boxShadow: st ? `0 4px 0 ${NAVY}` : "0 10px 30px rgba(0,0,0,.18)", borderRadius: 18, padding: "10px 18px", fontWeight: 700, fontSize: 16, maxWidth: 340, textAlign: "center" }}>{toast.text}</div>
+    </div>
+  );
+}
+
+function Home(props) {
+  return themeOf(props.profile.id).kind === "stadium" ? <StadiumHome {...props} /> : <JournalHome {...props} />;
+}
+
+const THEME_CSS = ".ec{color:#2A2A33}\n.ec .font-extrabold,.ec .font-black{font-weight:700}\n.ec input,.ec textarea{color:#2A2A33}\n.ec input::placeholder{color:#A39B8B}\n.ec .bg-black\\/70{background-color:rgba(42,42,51,.55)}\n.ec .shadow-lg{box-shadow:0 8px 20px rgba(120,80,60,.12)}\n.ec .bg-amber-900\\/40{background-color:oklch(98.7% 0.022 95.277)}\n.ec .bg-amber-900\\/50{background-color:oklch(98.7% 0.022 95.277)}\n.ec .bg-emerald-900\\/30{background-color:oklch(97.9% 0.021 166.113)}\n.ec .bg-emerald-900\\/40{background-color:oklch(97.9% 0.021 166.113)}\n.ec .bg-indigo-900\\/40{background-color:oklch(96.2% 0.018 272.314)}\n.ec .bg-pink-900\\/40{background-color:oklch(97.1% 0.014 343.198)}\n.ec .bg-rose-900\\/40{background-color:oklch(96.9% 0.015 12.422)}\n.ec .bg-sky-900\\/40{background-color:oklch(97.7% 0.013 236.62)}\n.ec .bg-sky-900\\/50{background-color:oklch(97.7% 0.013 236.62)}\n.ec .bg-slate-700{background-color:#F1E8DB}\n.ec .bg-slate-800{background-color:#FFFFFF}\n.ec .bg-slate-900{background-color:#FFFAF3}\n.ec .bg-teal-900\\/40{background-color:oklch(98.4% 0.014 180.72)}\n.ec .bg-violet-900\\/40{background-color:oklch(96.9% 0.016 293.756)}\n.ec .bg-violet-900\\/50{background-color:oklch(96.9% 0.016 293.756)}\n.ec .border-amber-700{border-color:oklch(87.9% 0.169 91.605)}\n.ec .border-amber-900\\/15{border-color:oklch(92.4% 0.12 95.746)}\n.ec .border-emerald-700{border-color:oklch(84.5% 0.143 164.978)}\n.ec .border-emerald-800{border-color:oklch(90.5% 0.093 164.15)}\n.ec .border-rose-700{border-color:oklch(81% 0.117 11.638)}\n.ec .border-sky-700{border-color:oklch(82.8% 0.111 230.318)}\n.ec .border-sky-800{border-color:oklch(90.1% 0.058 230.902)}\n.ec .border-slate-600{border-color:#DDD0BD}\n.ec .border-slate-700{border-color:#EADFCF}\n.ec .border-teal-700{border-color:oklch(85.5% 0.138 181.071)}\n.ec .border-violet-700{border-color:oklch(81.1% 0.111 293.571)}\n.ec .hover\\:bg-amber-900\\/40:hover{background-color:oklch(98.7% 0.022 95.277)}\n.ec .hover\\:bg-sky-800:hover{background-color:oklch(50% 0.134 242.749)}\n.ec .hover\\:bg-slate-700:hover{background-color:#F1E8DB}\n.ec .hover\\:border-slate-500:hover{border-color:#CDBFAA}\n.ec .text-amber-100{color:oklch(47.3% 0.137 46.201)}\n.ec .text-amber-200{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-200\\/70{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-200\\/80{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-300{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-400{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-400\\/80{color:oklch(55.5% 0.163 48.998)}\n.ec .text-amber-500{color:oklch(66.6% 0.179 58.318)}\n.ec .text-emerald-100{color:oklch(43.2% 0.095 166.913)}\n.ec .text-emerald-200{color:oklch(50.8% 0.118 165.612)}\n.ec .text-emerald-300{color:oklch(50.8% 0.118 165.612)}\n.ec .text-emerald-400{color:oklch(50.8% 0.118 165.612)}\n.ec .text-emerald-500{color:oklch(59.6% 0.145 163.225)}\n.ec .text-indigo-400{color:oklch(45.7% 0.24 277.023)}\n.ec .text-orange-400{color:oklch(55.3% 0.195 38.402)}\n.ec .text-orange-500{color:oklch(64.6% 0.222 41.116)}\n.ec .text-pink-200{color:oklch(52.5% 0.223 3.958)}\n.ec .text-rose-200{color:oklch(51.4% 0.222 16.935)}\n.ec .text-rose-300{color:oklch(51.4% 0.222 16.935)}\n.ec .text-rose-400{color:oklch(51.4% 0.222 16.935)}\n.ec .text-rose-500{color:oklch(58.6% 0.253 17.585)}\n.ec .text-sky-200{color:oklch(50% 0.134 242.749)}\n.ec .text-sky-300{color:oklch(50% 0.134 242.749)}\n.ec .text-sky-400{color:oklch(50% 0.134 242.749)}\n.ec .text-slate-100{color:#2A2A33}\n.ec .text-slate-200{color:#2A2A33}\n.ec .text-slate-300{color:#3E3A44}\n.ec .text-slate-400{color:#6B6455}\n.ec .text-slate-500{color:#8A8273}\n.ec .text-teal-200{color:oklch(51.1% 0.096 186.391)}\n.ec .text-teal-300{color:oklch(51.1% 0.096 186.391)}\n.ec .text-teal-400{color:oklch(51.1% 0.096 186.391)}\n.ec .text-violet-200\\/80{color:oklch(49.1% 0.27 292.581)}\n.ec .text-violet-300{color:oklch(49.1% 0.27 292.581)}\n.ec .text-violet-400{color:oklch(49.1% 0.27 292.581)}\n.ec .text-violet-500{color:oklch(54.1% 0.281 293.009)}";
+const EC_CSS = `
+@font-face{font-family:'Young Serif';src:url('fonts/YoungSerif-Regular.woff') format('woff');font-display:swap}
+@font-face{font-family:'Work Sans';src:url('fonts/WorkSans-Regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:'Work Sans';src:url('fonts/WorkSans-Bold.woff') format('woff');font-weight:600 900;font-display:swap}
+@font-face{font-family:'DM Mono';src:url('fonts/DMMono-Regular.woff') format('woff');font-display:swap}
+@font-face{font-family:'Outfit';src:url('fonts/Outfit-Regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:'Outfit';src:url('fonts/Outfit-Bold.woff') format('woff');font-weight:600 900;font-display:swap}
+@keyframes ecPop{0%{transform:scale(.4);opacity:0}55%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+.ec-pop{animation:ecPop .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes ecFloat{0%{transform:translateY(0) rotate(-8deg);opacity:0}15%{opacity:1}100%{transform:translateY(-140px) rotate(12deg);opacity:0}}
+.ec-float{animation:ecFloat 1.3s ease-out both}
+@media (max-width:369px){.ec-notes{display:none}}
+@keyframes ecSpin{to{transform:rotate(360deg)}}
+.ec-spin{animation:ecSpin .8s linear infinite}
+@media (prefers-reduced-motion: reduce){.ec *{animation:none!important;transition:none!important}}
+.ec-calm .ec *{animation:none!important;transition:none!important}
+`;
+
+
+// ============================================================
+// v13 CORE: real voices, real pronunciation grading, a sound
+// coach, lessons that adapt as you go, picture stories, the
+// weekly parent report and the family's dinner phrase.
+// ============================================================
+
+// ---------- a guard on everything the AI writes: no travel, places or holidays reach the kids ----------
+const AI_BLOCK = (() => { try { const d = (x) => decodeURIComponent(escape(atob(x))); return new RegExp("(^|[^a-záéíóúñ])((" + d("c2V2aWxsYXxzZXZpbGxlfG1hZHJpZHxlc3BhW27DsV1hfHNwYWlufHBhcltpw61dc3xmcmFuY2lhfGZyYW5jZXxsb25kcmVzfGxvbmRvbnxpbmdsYXRlcnJhfGVuZ2xhbmR8ZXVyb3BhfGV1cm9wZXxhbGNbYcOhXXphcnxwYWVsbGF8dGFwYXN8dHJpcHx0cmlwc3x0cmF2ZWx8dHJhdmVsaW5nfHZhY2F0aW9ufGhvbGlkYXl8aG9saWRheXN8YWVyb3B1ZXJ0b3xhaXJwb3J0fGF2aVtvw7NdbnxhaXJwbGFuZXxwbGFuZXx2dWVsb3xmbGlnaHR8bWFsZXRhfHN1aXRjYXNlfHBhc2Fwb3J0ZXxwYXNzcG9ydHxob3RlbA==") + ")(?![a-záéíóúñ])|(" + d("dmlhanx2YWNhY2l8ZmxhbWVuYw==") + "))", "i"); } catch (e) { return /$^/; } })();
+const aiSafe = (t) => !AI_BLOCK.test(String(t || ""));
+const aiSafeAll = (...parts) => parts.flat(Infinity).every((x) => (typeof x === "string" ? aiSafe(x) : x && typeof x === "object" ? aiSafeAll(...Object.values(x)) : true));
+
+// ---------- voices: Mamá's recordings > natural neural voice > the device voice ----------
+const VOICE = { ready: false, checked: false, voice: "es-MX-DaliaNeural", mama: {}, clips: new Map(), urls: new Map() };
+if (typeof window !== "undefined") window.__ecVoice = VOICE; // read-only peek for the test suite (record is attached below)
+const VOICE_CHOICES = [{ id: "es-MX-DaliaNeural", label: "Dalia (mujer)" }, { id: "es-MX-JorgeNeural", label: "Jorge (hombre)" }];
+const normText = (t) => String(t || "").toLowerCase().replace(/[¿?¡!.,;:«»"“”()]/g, " ").replace(/\s+/g, " ").trim();
+const voiceKey = (t) => "v" + hashStr(normText(t)).toString(36);
+let CURRENT_PID = "papa";
+let speakSeq = 0;
+let AUDIO_EL = null;
+function audioEl() {
+  if (!AUDIO_EL && typeof Audio !== "undefined") { AUDIO_EL = new Audio(); AUDIO_EL.preload = "auto"; }
+  return AUDIO_EL;
+}
+// iOS only lets a page play audio after a tap: unlock the shared player on the first touch.
+function unlockAudioOnce() {
+  if (typeof window === "undefined" || window.__ecUnlocked) return;
+  const go = () => {
+    window.__ecUnlocked = true;
+    try { const a = audioEl(); a.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; a.play().catch(() => {}); } catch (e) {}
+    window.removeEventListener("pointerdown", go, true);
+  };
+  window.addEventListener("pointerdown", go, true);
+}
+async function initVoice() {
+  try { const r = await window.storage.get("camino3-voices"); if (r && r.value) VOICE.mama = JSON.parse(r.value) || {}; } catch (e) {}
+  try { const r = await window.storage.get("camino3-voicepick"); if (r && r.value && VOICE_CHOICES.some((v) => v.id === r.value)) VOICE.voice = r.value; } catch (e) {}
+  const base = tutorUrl();
+  if (base) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(base + "/health", { signal: ctrl.signal });
+      clearTimeout(t);
+      const d = await res.json().catch(() => null);
+      VOICE.ready = !!(res.ok && d && d.speech);
+    } catch (e) { VOICE.ready = false; }
+  }
+  VOICE.checked = true;
+  unlockAudioOnce();
+  return VOICE.ready;
+}
+const speechReady = () => VOICE.ready;
+function stopAudio() { try { const a = AUDIO_EL; if (a && !a.paused) a.pause(); } catch (e) {} try { window.speechSynthesis.cancel(); } catch (e) {} }
+function playUrl(url, rate, seq, onFail) {
+  if (seq !== speakSeq) return;
+  const a = audioEl();
+  if (!a) { onFail(); return; }
+  try {
+    a.src = url;
+    a.playbackRate = rate || 1;
+    a.preservesPitch = true;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => onFail());
+  } catch (e) { onFail(); }
+}
+async function neuralUrl(text, slow) {
+  const key = `${VOICE.voice}|${slow ? 1 : 0}|${normText(text)}`;
+  if (VOICE.urls.has(key)) return VOICE.urls.get(key);
+  const cacheKey = "https://voice.camino/" + encodeURIComponent(key);
+  let blob = null;
+  try { if (typeof caches !== "undefined") { const c = await caches.open("camino-voice"); const hit = await c.match(cacheKey); if (hit) blob = await hit.blob(); } } catch (e) {}
+  if (!blob) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    try {
+      const res = await fetch(tutorUrl() + "/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, slow: !!slow, voice: VOICE.voice }), signal: ctrl.signal });
+      if (!res.ok) throw new Error("tts " + res.status);
+      blob = await res.blob();
+      if (!blob.size) throw new Error("empty");
+      try { if (typeof caches !== "undefined") { const c = await caches.open("camino-voice"); await c.put(cacheKey, new Response(blob, { headers: { "content-type": "audio/mpeg" } })); } } catch (e) {}
+    } finally { clearTimeout(timer); }
+  }
+  const url = URL.createObjectURL(blob);
+  VOICE.urls.set(key, url);
+  return url;
+}
+async function mamaClip(k) {
+  if (VOICE.clips.has(k)) return VOICE.clips.get(k);
+  try {
+    const r = await window.storage.get("camino3-voice-" + k);
+    // Only short audio recordings are ever played; anything else in that slot is ignored.
+    if (r && typeof r.value === "string" && /^data:audio\/[a-z0-9.+-]+(;[a-z0-9=.+-]+)*;base64,/i.test(r.value) && r.value.length < 230000) { VOICE.clips.set(k, r.value); return r.value; }
+  } catch (e) {}
+  return null;
+}
+function speak(text, rate = 0.88) {
+  if (!text) return;
+  const seq = ++speakSeq;
+  stopAudio();
+  const fallback = () => { if (seq === speakSeq) speakDevice(text, rate); };
+  const k = voiceKey(text);
+  if (VOICE.mama[k]) {
+    mamaClip(k).then((url) => (url ? playUrl(url, rate < 0.7 ? 0.75 : 1, seq, fallback) : fallback())).catch(fallback);
+    return;
+  }
+  if (VOICE.ready) {
+    neuralUrl(text, rate < 0.7).then((url) => playUrl(url, 1, seq, fallback)).catch(fallback);
+    return;
+  }
+  speakDevice(text, rate);
+}
+
+// ---------- microphone to 16 kHz mono WAV, with automatic stop after you finish talking ----------
+function encodeWav(samples, rate = 16000) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) { const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+  return buf;
+}
+function downsample(input, fromRate, toRate = 16000) {
+  if (fromRate === toRate) return input;
+  const ratio = fromRate / toRate, n = Math.floor(input.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(input.length, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b; j++) s += input[j];
+    out[i] = b > a ? s / (b - a) : input[a] || 0;
+  }
+  return out;
+}
+function bytesToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// Returns { stop(), done: Promise<{ b64, ms, peak }> }. Tests can plug in window.__testRecorder.
+function recordWav({ maxMs = 7000, onLevel } = {}) {
+  maxMs = Math.max(4500, maxMs);
+  if (typeof window !== "undefined" && window.__testRecorder) return window.__testRecorder({ maxMs, onLevel });
+  let stopFn = () => {};
+  const done = new Promise(async (resolve, reject) => {
+    let stream, ctx, proc, src, timer;
+    const chunks = [];
+    let heard = false, quietSince = 0, peak = 0, finished = false;
+    const t0 = Date.now();
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { proc && proc.disconnect(); src && src.disconnect(); } catch (e) {}
+      try { stream && stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      const rate = ctx ? ctx.sampleRate : 48000;
+      try { ctx && ctx.close(); } catch (e) {}
+      let len = 0; chunks.forEach((c) => (len += c.length));
+      const all = new Float32Array(len); let o = 0; chunks.forEach((c) => { all.set(c, o); o += c.length; });
+      const pcm = downsample(all, rate, 16000);
+      resolve({ b64: bytesToB64(encodeWav(pcm, 16000)), ms: Date.now() - t0, peak });
+    };
+    stopFn = finish;
+    try {
+      // Create and resume the audio context during the tap itself: iOS keeps it suspended otherwise.
+      const C = window.AudioContext || window.webkitAudioContext;
+      ctx = new C();
+      try { ctx.resume && ctx.resume(); } catch (e) {}
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      if (ctx.state === "suspended") { try { await ctx.resume(); } catch (e) {} }
+      src = ctx.createMediaStreamSource(stream);
+      proc = ctx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = (e) => {
+        const d = e.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(d));
+        let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+        const rms = Math.sqrt(s / d.length);
+        peak = Math.max(peak, rms);
+        if (onLevel) onLevel(Math.min(1, rms * 8));
+        if (rms > 0.03) { heard = true; quietSince = 0; }
+        else if (heard && rms < 0.015) { if (!quietSince) quietSince = Date.now(); else if (Date.now() - quietSince > 900) finish(); }
+      };
+      src.connect(proc);
+      proc.connect(ctx.destination);
+      timer = setTimeout(finish, maxMs);
+    } catch (err) { finished = true; try { ctx && ctx.close(); } catch (e) {} try { stream && stream.getTracks().forEach((t) => t.stop()); } catch (e) {} reject(err); }
+  });
+  return { stop: () => stopFn(), done };
+}
+async function assessPronunciation(text, b64) {
+  return tutorPost("/pronounce", { text, audio: b64 }, 20000);
+}
+
+// ---------- Spanish sounds: spelling to sounds, so Azure's per-sound scores get names ----------
+function spanishSounds(word) {
+  const w = stripAccents(String(word || "").toLowerCase().replace(/ñ/g, "\u0001").replace(/ü/g, "\u0002")).replace(/\u0001/g, "ñ").replace(/\u0002/g, "ü").replace(/[^a-zñü]/g, "");
+  if (w === "mexico") return ["m", "e", "j", "i", "k", "o"];
+  const out = [];
+  const V = "aeiou";
+  for (let i = 0; i < w.length; i++) {
+    const c = w[i], n = w[i + 1] || "", n2 = w[i + 2] || "";
+    if (c === "c" && n === "h") { out.push("ch"); i++; continue; }
+    if (c === "l" && n === "l") { out.push("y"); i++; continue; }
+    if (c === "r" && n === "r") { out.push("rr"); i++; continue; }
+    if (c === "r") { out.push(i === 0 || "nls".includes(w[i - 1] || "") ? "rr" : "r"); continue; }
+    if (c === "q" && n === "u") { out.push("k"); i++; continue; }
+    if (c === "g" && n === "u" && "ei".includes(n2)) { out.push("g"); i++; continue; }
+    if (c === "g" && n === "ü") { out.push("g"); continue; }
+    if (c === "ü") { out.push("u"); continue; }
+    if (c === "g") { out.push("ei".includes(n) ? "j" : "g"); continue; }
+    if (c === "c") { out.push("ei".includes(n) ? "s" : "k"); continue; }
+    if (c === "z") { out.push("s"); continue; }
+    if (c === "h") continue;
+    if (c === "v") { out.push("b"); continue; }
+    if (c === "x") { out.push("k"); out.push("s"); continue; }
+    if (c === "y") { out.push(i === w.length - 1 || !V.includes(n) ? "i" : "y"); continue; }
+    out.push(c);
+  }
+  return out;
+}
+const SOUND_INFO = {
+  rr: { label: "rr", name: "La erre fuerte", tip: "Let the tip of your tongue buzz against the bump behind your top teeth, like a little motor.", kid: "¡Haz un motor! Brrrr. La lengua vibra.", words: ["perro", "carro", "rojo", "arriba"], pairs: [["pero", "perro"], ["caro", "carro"]] },
+  r: { label: "r", name: "La erre suave", tip: "One quick tap of the tongue, like the tt in American 'butter'.", kid: "Un toquecito con la lengua: pe-ro.", words: ["pero", "cara", "hora", "para"], pairs: [["pero", "perro"], ["para", "parra"]] },
+  j: { label: "j", name: "La jota", tip: "A breathy sound from the back of the throat, like blowing on cold hands. Never an English 'j'.", kid: "Sopla como si tuvieras frío: jjj.", words: ["jugo", "rojo", "gente", "ojo"], pairs: [["jugo", "yugo"], ["caja", "casa"]] },
+  y: { label: "ll / y", name: "La elle y la ye", tip: "Like the 'y' in 'yes', a little stronger. 'Calle' is 'ca-ye'.", kid: "Como 'yes': ca-ye, ye-ma.", words: ["calle", "llama", "yo", "pollo"], pairs: [["calle", "cae"], ["pollo", "polo"]] },
+  "ñ": { label: "ñ", name: "La eñe", tip: "Like 'ny' in 'canyon'. Press the middle of your tongue to the roof of your mouth.", kid: "Como 'ny': ni-ño.", words: ["niño", "año", "mañana", "señora"], pairs: [["mono", "moño"], ["cana", "caña"]] },
+  a: { label: "a", name: "La a", tip: "Open and short, like 'ah'. Never 'ay'.", kid: "Abre la boca: ¡aaa!", words: ["casa", "mamá", "agua", "papa"], pairs: [["casa", "cosa"], ["pala", "pila"]] },
+  e: { label: "e", name: "La e", tip: "Short and clean, like the 'e' in 'met'. Never 'ay'.", kid: "Sonríe un poco: eee.", words: ["mesa", "leche", "verde", "tres"], pairs: [["mesa", "misa"], ["pera", "pira"]] },
+  i: { label: "i", name: "La i", tip: "Like 'ee' in 'see', but short.", kid: "Sonríe mucho: iii.", words: ["sí", "niño", "libro", "día"], pairs: [["piso", "peso"], ["mira", "mera"]] },
+  o: { label: "o", name: "La o", tip: "Round and short. Never 'oh-oo' like English.", kid: "Boca redonda: ooo.", words: ["ojo", "como", "todo", "sol"], pairs: [["oso", "uso"], ["cosa", "casa"]] },
+  u: { label: "u", name: "La u", tip: "Like 'oo' in 'food', short and tight.", kid: "Como un búho: uuu.", words: ["uno", "luna", "tú", "azul"], pairs: [["luna", "lona"], ["uso", "oso"]] },
+  b: { label: "b / v", name: "La be y la ve", tip: "B and V sound the same in Spanish. Between vowels the lips barely touch.", kid: "La b y la v suenan igual: ba, va.", words: ["vaca", "bebé", "lobo", "vamos", "uva", "nube"], pairs: [] },
+  d: { label: "d", name: "La de suave", tip: "Between vowels, softer than English: the tongue lightly touches the top teeth, close to the 'th' in 'this'.", kid: "La lengua toca suave los dientes de arriba: na-da.", words: ["nada", "todo", "cada", "verdad"], pairs: [["todo", "toro"], ["cada", "cara"]] },
+  s: { label: "s / z / c", name: "La ese", tip: "Z and soft C sound like S in Mexican Spanish: 'zapato' is 'sa-pa-to'.", kid: "Como una serpiente: sss.", words: ["zapato", "cielo", "casa", "dulce", "taza", "sol"], pairs: [] },
+  g: { label: "g", name: "La ge", tip: "Before a, o, u it is a hard 'g', as in 'go'.", kid: "Como 'go': ga-to.", words: ["gato", "agua", "amigo", "tengo"], pairs: [["gato", "pato"], ["goma", "coma"]] },
+};
+const COACH_SOUNDS = ["rr", "r", "j", "y", "ñ", "a", "e", "i", "o", "u", "b", "d", "s", "g"];
+// Pair Azure's per-sound scores with the sounds we read from spelling.
+function alignSounds(word, scores) {
+  const snd = spanishSounds(word);
+  if (!snd.length || !scores || !scores.length) return [];
+  if (snd.length === scores.length) return snd.map((s, i) => ({ sound: s, score: scores[i] }));
+  return [];
+}
+function worstSound(words) {
+  let worst = null;
+  (words || []).forEach((w) => {
+    if (w.error === "Omission") return;
+    alignSounds(w.word, w.phonemes).forEach((p) => {
+      if (!SOUND_INFO[p.sound]) return;
+      if (p.score < 60 && (!worst || p.score < worst.score)) worst = { ...p, word: w.word };
+    });
+  });
+  return worst;
+}
+function updateSoundStats(stats, words) {
+  const s = { ...(stats || {}) };
+  (words || []).forEach((w) => {
+    if (w.error === "Omission") return;
+    alignSounds(w.word, w.phonemes).forEach((p) => {
+      if (!SOUND_INFO[p.sound]) return;
+      const cur = s[p.sound] || { n: 0, avg: 0 };
+      const n = cur.n + 1;
+      s[p.sound] = { n, avg: Math.round(cur.n === 0 ? p.score : cur.avg * 0.8 + p.score * 0.2) };
+    });
+  });
+  return s;
+}
+async function loadSoundStats(pid) { try { const r = await window.storage.get("camino3-sounds-" + pid); if (r && r.value) return JSON.parse(r.value); } catch (e) {} return {}; }
+async function saveSoundStats(pid, s) { try { await window.storage.set("camino3-sounds-" + pid, JSON.stringify(s)); } catch (e) {} }
+const passMark = (level) => (level === "k5" ? 55 : level === "k9" ? 65 : 70);
+
+// ---------- adaptive learning: a skill estimate per person, lessons that adjust ----------
+const SKILLS5 = ["listening", "vocab", "grammar", "speaking", "reading"];
+const SKILL_NAMES = { listening: "Listening", vocab: "Words", grammar: "Grammar", speaking: "Speaking", reading: "Reading" };
+function skillOf(ex) {
+  if (!ex) return "vocab";
+  if (ex.t === "listen" || (ex.t === "mc" && ex.listen)) return "listening";
+  if (ex.t === "type" || ex.t === "fill" || ex.t === "build" || ex.t === "ladder") return "grammar";
+  if (ex.t === "speak") return "speaking";
+  if (ex.t === "story") return "reading";
+  return "vocab";
+}
+function seedMastery(placement) {
+  const m = {};
+  SKILLS5.forEach((k) => (m[k] = 50));
+  if (placement) {
+    try { readSkills(placement).rows.forEach((r) => { const key = r.key === "words" ? "vocab" : r.key; if (key in m) m[key] = Math.max(15, Math.min(90, r.pct)); }); } catch (e) {}
+  }
+  return m;
+}
+function updateMastery(m, skill, ok, retry) {
+  const out = { ...m };
+  const cur = typeof out[skill] === "number" ? out[skill] : 50;
+  const k = retry ? 0.04 : 0.08;
+  out[skill] = Math.round(Math.max(0, Math.min(100, cur + k * ((ok ? 100 : 0) - cur))));
+  return out;
+}
+// Lesson length follows how the last lessons went: more and harder when it's easy, shorter when it's hard.
+function adaptiveFactor(p) {
+  const acc = (p.acc || []).slice(-3);
+  if (acc.length < 3) return 1;
+  const avg = acc.reduce((s, x) => s + x, 0) / acc.length;
+  return avg >= 90 ? 1.2 : avg < 60 ? 0.8 : 1;
+}
+function adaptProfile(profile, p) {
+  const f = adaptiveFactor(p);
+  return f === 1 ? profile : { ...profile, budget: Math.max(6, Math.round(profile.budget * f)) };
+}
+// A simpler version of an exercise after two misses: typing becomes choosing.
+function easierVersion(ex, rng) {
+  if (!ex) return null;
+  if ((ex.t === "type" || ex.t === "fill") && Array.isArray(ex.a) && ex.a[0]) {
+    const ans = ex.a[0];
+    let opts = Array.isArray(ex.alt) && ex.alt.includes(ans) && ex.alt.length >= 3 ? ex.alt.slice(0, 3) : null;
+    if (!opts) {
+      const words = ans.split(" ").length;
+      const pool = (words > 2 ? ALL_PHRASES.map((p) => p.es) : ALL_WORDS.map((w) => w.es)).filter((x) => x && normText(x) !== normText(ans));
+      opts = [ans, ...shuffle(rng, pool).slice(0, 2)];
+    }
+    opts = shuffle(rng, opts);
+    return { t: "mc", q: ex.t === "fill" ? ex.q : ex.q.replace(/^Translate:/, "Choose:"), opts, a: opts.indexOf(ans), say: ex.say, sr: ex.sr, _easy: true };
+  }
+  return null;
+}
+// A harder version after a hot streak: choosing becomes typing (never for Liam).
+function harderVersion(ex) {
+  if (!ex || ex.t !== "mc" || !ex.say || !ex.sr || ex.sr.kind !== "word" || !/How do you say/.test(ex.q || "")) return null;
+  return { t: "type", q: `Translate: "${ex.sr.en}"`, a: [ex.say, ex.say.replace(/^(el|la|los|las) /, "")], say: ex.say, sr: ex.sr, _challenge: true };
+}
+
+// ---------- the family's dinner phrase ----------
+const DINNER_PHRASES = [
+  ["¿Me pasas el agua, por favor?", "Can you pass me the water, please?"], ["¡Buen provecho!", "Enjoy your meal!"], ["Está muy rico.", "It's very tasty."],
+  ["¿Qué hiciste hoy?", "What did you do today?"], ["Tengo mucha hambre.", "I'm very hungry."], ["¿Puedo comer más?", "Can I have more?"],
+  ["Gracias por la comida.", "Thanks for the food."], ["Ya terminé.", "I'm finished."], ["¿Me ayudas a poner la mesa?", "Will you help me set the table?"],
+  ["¿Cómo te fue en la escuela?", "How was school?"], ["Me gusta mucho la sopa.", "I really like the soup."], ["No me gusta la cebolla.", "I don't like onion."],
+  ["¿Quién quiere postre?", "Who wants dessert?"], ["Estoy lleno.", "I'm full."], ["Estoy llena.", "I'm full (girl)."], ["¿Qué vamos a cenar?", "What are we having for dinner?"],
+  ["Lávate las manos.", "Wash your hands."], ["¿Me das un poco de pan?", "Can you give me a little bread?"], ["Huele delicioso.", "It smells delicious."],
+  ["Hoy aprendí una palabra nueva.", "Today I learned a new word."], ["¿Puedo levantarme de la mesa?", "May I leave the table?"], ["Te quiero mucho.", "I love you very much."],
+  ["¿Me pasas la sal?", "Can you pass the salt?"], ["La comida está caliente.", "The food is hot."], ["Tengo sed.", "I'm thirsty."],
+  ["¿Cuál es tu comida favorita?", "What's your favorite food?"], ["Mañana tengo ballet.", "Tomorrow I have ballet."], ["Mañana tengo béisbol.", "Tomorrow I have baseball."],
+  ["¡Qué día tan bonito!", "What a beautiful day!"], ["¿Me cuentas un cuento?", "Will you tell me a story?"], ["Vamos a lavar los platos.", "Let's wash the dishes."],
+  ["Buenas noches, que descanses.", "Good night, sleep well."], ["¿Quieres más arroz?", "Do you want more rice?"], ["Sí, por favor. No, gracias.", "Yes, please. No, thank you."],
+  ["Hoy practiqué el piano.", "Today I practiced the piano."], ["¿Qué fue lo mejor de tu día?", "What was the best part of your day?"],
+];
+function dinnerFor(dateStr) { const d = DINNER_PHRASES[hashStr("cena" + dateStr) % DINNER_PHRASES.length]; return { es: d[0], en: d[1] }; }
+const DINNER_XP = 15;
+async function loadDinner() { try { const r = await window.storage.get("camino3-dinner"); if (r && r.value) return JSON.parse(r.value); } catch (e) {} return {}; }
+async function saveDinner(d) {
+  const keys = Object.keys(d).sort();
+  while (keys.length > 14) delete d[keys.shift()];
+  try { await window.storage.set("camino3-dinner", JSON.stringify(d)); } catch (e) {}
+}
+
+// ---------- weekly report numbers ----------
+function weekRange(offsetWeeks = 0) {
+  const start = parseLocal(mondayOf(new Date()));
+  start.setDate(start.getDate() - 7 * offsetWeeks);
+  const end = new Date(start); end.setDate(start.getDate() + 7);
+  return [localDate(start), localDate(end)];
+}
+const sumLog = (log, [a, b]) => Object.entries(log || {}).reduce((s, [d, v]) => (d >= a && d < b ? s + (Number(v) || 0) : s), 0);
+function reportStats(profile, p, srsMap, sounds, placement) {
+  const wk = weekRange(0), last = weekRange(1);
+  const srs = Object.values(srsMap || {});
+  const mastery = p.mastery || seedMastery(placement);
+  const soundRows = Object.entries(sounds || {}).filter(([k, v]) => SOUND_INFO[k] && v.n >= 2).map(([k, v]) => ({ sound: k, score: v.avg, n: v.n })).sort((a, b) => a.score - b.score);
+  return {
+    minutes: Math.round(sumLog(p.timeLog, wk) / 60),
+    minutes_last_week: Math.round(sumLog(p.timeLog, last) / 60),
+    xp: sumLog(p.xpLog, wk),
+    xp_last_week: sumLog(p.xpLog, last),
+    lessons: sumLog(p.lessonLog, wk),
+    streak: liveStreak(p).streak,
+    best_streak: p.bestStreak || 0,
+    words_seen: learnedWordPool(p, profile.level).length,
+    words_known: srs.filter((e) => (e.strength || 0) >= 3).length,
+    stories: Object.keys(p.stories || {}).length,
+    skills: SKILLS5.map((k) => ({ skill: k, score: Math.round(mastery[k] != null ? mastery[k] : 50) })),
+    sounds: soundRows.slice(0, 8),
+    weak: srs.filter((e) => (e.strength || 0) <= 2 && e.en && !/llamo|\{name\}/i.test(e.k)).sort((a, b) => (a.strength - b.strength) || ((b.misses || 0) - (a.misses || 0))).slice(0, 5).map((e) => ({ es: e.k.includes(":") ? e.k.split(":")[0] : e.k, en: e.en || "" })),
+  };
+}
+
+// ---------- picture stories ----------
+// who: girl, girl2, boy, robo, dino, dog, mom, dad, lady, friend. scene: studio, bedroom, stage, piano, field, park, kitchen, market, workshop, rain.
+const SP = (es, en, scene, who) => ({ es, en, scene, who: who || [] });
+const STORIES = [
+  // ---- Liam ----
+  { id: "robo-estadio", level: "k5", min: 1, title: "Robo va al estadio", title_en: "Robo goes to the ballpark",
+    pages: [SP("Robo es un robot.", "Robo is a robot.", "workshop", ["robo"]), SP("Robo tiene una pelota.", "Robo has a ball.", "field", ["robo"]), SP("«¡Hola, Rex!», dice Robo.", "\"Hi, Rex!\" says Robo.", "field", ["robo", "dino"]), SP("Rex batea. ¡Pum!", "Rex bats. Boom!", "field", ["dino"]), SP("¡Jonrón! Robo y Rex están felices.", "Home run! Robo and Rex are happy.", "field", ["robo", "dino"])],
+    words: { robot: "robot", pelota: "ball", tiene: "has", dice: "says", batea: "bats", "jonrón": "home run", "están": "are", felices: "happy" },
+    questions: [{ q: "¿Quién es Robo?", en: "Who is Robo?", options: ["🤖", "🐶", "🐱"], answer: "🤖" }, { q: "¿Qué tiene Robo?", en: "What does Robo have?", options: ["⚾", "🚗", "🍎"], answer: "⚾" }, { q: "¿Cómo están Robo y Rex?", en: "How are Robo and Rex?", options: ["😄", "😢", "😴"], answer: "😄" }] },
+  { id: "perro-rojo", level: "k5", min: 4, title: "El perro rojo", title_en: "The red dog",
+    pages: [SP("Mira, un perro.", "Look, a dog.", "park", ["dog"]), SP("El perro es rojo.", "The dog is red.", "park", ["dog"]), SP("El perro tiene hambre.", "The dog is hungry.", "kitchen", ["dog"]), SP("¡Una manzana! Ñam, ñam.", "An apple! Yum, yum.", "kitchen", ["dog"]), SP("Ahora el perro duerme. Buenas noches.", "Now the dog sleeps. Good night.", "bedroom", ["dog"])],
+    words: { mira: "look", perro: "dog", rojo: "red", hambre: "hunger", manzana: "apple", ahora: "now", duerme: "sleeps", buenas: "good", noches: "nights" },
+    questions: [{ q: "¿De qué color es el perro?", en: "What color is the dog?", options: ["🔴", "🔵", "🟢"], answer: "🔴" }, { q: "¿Qué come el perro?", en: "What does the dog eat?", options: ["🍎", "🍕", "🥕"], answer: "🍎" }, { q: "¿Qué hace al final?", en: "What does it do at the end?", options: ["😴", "🏃", "🎂"], answer: "😴" }] },
+  { id: "rex-cuenta", level: "k5", min: 10, title: "Rex cuenta pelotas", title_en: "Rex counts balls",
+    pages: [SP("Rex tiene una pelota.", "Rex has one ball.", "field", ["dino"]), SP("Ahora tiene dos pelotas.", "Now he has two balls.", "field", ["dino"]), SP("¡Tres pelotas! Uno, dos, tres.", "Three balls! One, two, three.", "field", ["dino"]), SP("Robo trae cuatro gorras.", "Robo brings four caps.", "field", ["robo"]), SP("¡Los amigos juegan béisbol!", "The friends play baseball!", "field", ["robo", "dino", "boy"])],
+    words: { una: "one", dos: "two", "tres": "three", trae: "brings", cuatro: "four", gorras: "caps", amigos: "friends", juegan: "play", "béisbol": "baseball" },
+    questions: [{ q: "¿Cuántas pelotas hay en la página tres?", en: "How many balls on page three?", options: ["3️⃣", "1️⃣", "5️⃣"], answer: "3️⃣" }, { q: "¿Qué trae Robo?", en: "What does Robo bring?", options: ["🧢", "🍦", "🎈"], answer: "🧢" }, { q: "¿Qué juegan los amigos?", en: "What do the friends play?", options: ["⚾", "⚽", "🏀"], answer: "⚾" }] },
+  { id: "gran-juego", level: "k5", min: 20, title: "El gran juego", title_en: "The big game",
+    pages: [SP("Hoy es el gran juego.", "Today is the big game.", "field", ["boy"]), SP("El niño está nervioso.", "The boy is nervous.", "field", ["boy"]), SP("Mamá dice: «¡Tú puedes!»", "Mom says: \"You can do it!\"", "field", ["boy", "mom"]), SP("El niño batea… ¡Jonrón!", "The boy bats… Home run!", "field", ["boy"]), SP("El niño está muy contento.", "The boy is very happy.", "field", ["boy", "mom"])],
+    words: { hoy: "today", gran: "big", juego: "game", "niño": "boy", nervioso: "nervous", "tú": "you", puedes: "can", muy: "very", contento: "happy" },
+    questions: [{ q: "¿Cómo está el niño al principio?", en: "How is the boy at the start?", options: ["😟", "😴", "😡"], answer: "😟" }, { q: "¿Quién dice «¡Tú puedes!»?", en: "Who says \"You can do it!\"?", options: ["👩", "🐶", "🤖"], answer: "👩" }, { q: "¿Qué pasa al final?", en: "What happens at the end?", options: ["⚾", "🍕", "🛏️"], answer: "⚾" }] },
+  // ---- the girls (and Papá can read them too) ----
+  { id: "primera-clase", level: "kids", min: 1, title: "La primera clase de ballet", title_en: "The first ballet class",
+    pages: [SP("Sofía tiene clase de ballet hoy.", "Sofía has ballet class today.", "studio", ["girl"]), SP("Ella busca sus zapatillas rosas.", "She looks for her pink ballet shoes.", "bedroom", ["girl"]), SP("¿Dónde están? ¡Aquí, debajo de la cama!", "Where are they? Here, under the bed!", "bedroom", ["girl"]), SP("En la clase, la maestra dice: «Uno, dos, tres, ¡arriba!»", "In class, the teacher says: \"One, two, three, up!\"", "studio", ["girl", "lady"]), SP("Sofía baila y sonríe.", "Sofía dances and smiles.", "studio", ["girl"]), SP("Después de la clase, Sofía dice: «¡Me encanta el ballet!»", "After class, Sofía says: \"I love ballet!\"", "studio", ["girl"])],
+    words: { busca: "looks for", zapatillas: "ballet shoes", rosas: "pink", "dónde": "where", debajo: "under", cama: "bed", maestra: "teacher", arriba: "up", baila: "dances", "sonríe": "smiles", "después": "after", encanta: "love (me encanta = I love)" },
+    questions: [{ q: "¿Qué busca Sofía?", options: ["Sus zapatillas", "Su libro", "Su perro"], answer: "Sus zapatillas" }, { q: "¿Dónde están las zapatillas?", options: ["Debajo de la cama", "En la cocina", "En la escuela"], answer: "Debajo de la cama" }, { q: "¿Qué le encanta a Sofía?", options: ["El ballet", "El fútbol", "La pizza"], answer: "El ballet" }] },
+  { id: "ensayo", level: "kids", min: 15, title: "El ensayo", title_en: "The rehearsal",
+    pages: [SP("Hoy hay ensayo en el teatro.", "Today there is a rehearsal at the theater.", "stage", []), SP("Ana es la protagonista de la obra.", "Ana is the lead in the play.", "stage", ["girl"]), SP("Pero Ana no recuerda su línea.", "But Ana doesn't remember her line.", "stage", ["girl"]), SP("Su amigo Leo le dice: «Respira y escucha.»", "Her friend Leo tells her: \"Breathe and listen.\"", "stage", ["girl", "friend"]), SP("Ana respira, escucha la música y recuerda.", "Ana breathes, listens to the music and remembers.", "stage", ["girl"]), SP("Todos aplauden. ¡Bravo, Ana!", "Everyone claps. Bravo, Ana!", "stage", ["girl", "friend"])],
+    words: { ensayo: "rehearsal", teatro: "theater", protagonista: "lead role", obra: "play", recuerda: "remembers", "línea": "line", respira: "breathe", escucha: "listen", "música": "music", todos: "everyone", aplauden: "clap" },
+    questions: [{ q: "¿Dónde es el ensayo?", options: ["En el teatro", "En el parque", "En la casa"], answer: "En el teatro" }, { q: "¿Qué no recuerda Ana?", options: ["Su línea", "Su nombre", "Su casa"], answer: "Su línea" }, { q: "¿Qué hacen todos al final?", options: ["Aplauden", "Duermen", "Comen"], answer: "Aplauden" }] },
+  { id: "recital", level: "kids", min: 25, title: "El recital de piano", title_en: "The piano recital",
+    pages: [SP("Mañana es el recital de piano de Lucía.", "Tomorrow is Lucía's piano recital.", "piano", ["girl"]), SP("Lucía practica la canción todos los días.", "Lucía practices the song every day.", "piano", ["girl"]), SP("Hoy está un poco nerviosa.", "Today she is a little nervous.", "piano", ["girl"]), SP("Su papá le dice: «Toca despacio, como en casa.»", "Her dad tells her: \"Play slowly, like at home.\"", "piano", ["girl", "dad"]), SP("Lucía toca la canción. ¡Suena muy bonita!", "Lucía plays the song. It sounds very pretty!", "stage", ["girl"]), SP("Al final, Lucía hace una reverencia.", "At the end, Lucía takes a bow.", "stage", ["girl"])],
+    words: { "mañana": "tomorrow", recital: "recital", practica: "practices", "canción": "song", "días": "days", "poco": "little", nerviosa: "nervous", toca: "play / plays", despacio: "slowly", suena: "sounds", bonita: "pretty", reverencia: "bow" },
+    questions: [{ q: "¿Qué instrumento toca Lucía?", options: ["El piano", "La guitarra", "El violín"], answer: "El piano" }, { q: "¿Cómo está Lucía hoy?", options: ["Un poco nerviosa", "Muy enojada", "Muy cansada"], answer: "Un poco nerviosa" }, { q: "¿Qué hace Lucía al final?", options: ["Una reverencia", "Un pastel", "Una llamada"], answer: "Una reverencia" }] },
+  { id: "dueto", level: "kids", min: 40, title: "Dos hermanas, un dueto", title_en: "Two sisters, one duet",
+    pages: [SP("Elena y Clara son hermanas.", "Elena and Clara are sisters.", "piano", ["girl", "girl2"]), SP("Elena toca el piano y Clara canta.", "Elena plays the piano and Clara sings.", "piano", ["girl", "girl2"]), SP("A veces no están de acuerdo.", "Sometimes they don't agree.", "piano", ["girl", "girl2"]), SP("Elena quiere una canción rápida. Clara quiere una canción lenta.", "Elena wants a fast song. Clara wants a slow song.", "piano", ["girl", "girl2"]), SP("Entonces tocan una parte lenta y una parte rápida.", "So they play a slow part and a fast part.", "piano", ["girl", "girl2"]), SP("¡Es su mejor dueto!", "It's their best duet!", "stage", ["girl", "girl2"])],
+    words: { hermanas: "sisters", canta: "sings", veces: "times (a veces = sometimes)", acuerdo: "agreement (de acuerdo = agree)", quiere: "wants", "rápida": "fast", lenta: "slow", entonces: "so / then", parte: "part", mejor: "best", dueto: "duet" },
+    questions: [{ q: "¿Qué hace Clara?", options: ["Canta", "Baila", "Cocina"], answer: "Canta" }, { q: "¿Qué canción quiere Elena?", options: ["Una canción rápida", "Una canción lenta", "Una canción triste"], answer: "Una canción rápida" }, { q: "¿Cómo es el dueto al final?", options: ["Su mejor dueto", "Un desastre", "Muy corto"], answer: "Su mejor dueto" }] },
+  { id: "vestuario", level: "kids", min: 55, title: "El vestuario", title_en: "The costumes",
+    pages: [SP("Ayer fuimos al teatro para probarnos el vestuario.", "Yesterday we went to the theater to try on the costumes.", "stage", ["girl", "girl2"]), SP("Mi vestido es azul y tiene estrellas.", "My dress is blue and has stars.", "stage", ["girl"]), SP("El vestido de mi hermana es demasiado grande.", "My sister's dress is too big.", "stage", ["girl2"]), SP("La señora del vestuario lo arregla con alfileres.", "The costume lady fixes it with pins.", "stage", ["girl2", "lady"]), SP("Ahora los dos vestidos nos quedan perfectos.", "Now both dresses fit us perfectly.", "stage", ["girl", "girl2"]), SP("¡Estamos listas para el estreno!", "We're ready for opening night!", "stage", ["girl", "girl2"])],
+    words: { ayer: "yesterday", fuimos: "we went", probarnos: "to try on", vestuario: "costumes", vestido: "dress", azul: "blue", estrellas: "stars", demasiado: "too", grande: "big", "señora": "lady", arregla: "fixes", alfileres: "pins", quedan: "fit", listas: "ready", estreno: "opening night" },
+    questions: [{ q: "¿De qué color es el vestido?", options: ["Azul", "Rojo", "Verde"], answer: "Azul" }, { q: "¿Qué problema tiene el vestido de la hermana?", options: ["Es demasiado grande", "Está roto", "Es negro"], answer: "Es demasiado grande" }, { q: "¿Para qué están listas?", options: ["Para el estreno", "Para la escuela", "Para dormir"], answer: "Para el estreno" }] },
+  // ---- the whole family ----
+  { id: "mercado", level: "all", min: 18, title: "En el mercado", title_en: "At the market",
+    pages: [SP("El sábado, la familia va al mercado.", "On Saturday, the family goes to the market.", "market", ["dad", "girl", "boy"]), SP("Papá quiere tomates y cebollas.", "Dad wants tomatoes and onions.", "market", ["dad"]), SP("«¿Cuánto cuestan los tomates?», pregunta Papá.", "\"How much are the tomatoes?\" Dad asks.", "market", ["dad", "lady"]), SP("«Veinte pesos el kilo», dice la señora.", "\"Twenty pesos a kilo,\" says the lady.", "market", ["lady"]), SP("Los niños quieren mangos. ¡Están muy dulces!", "The kids want mangoes. They are very sweet!", "market", ["girl", "boy"]), SP("Papá paga y dice: «Muchas gracias. ¡Hasta luego!»", "Dad pays and says: \"Thank you very much. See you later!\"", "market", ["dad", "lady"])],
+    words: { "sábado": "Saturday", mercado: "market", tomates: "tomatoes", cebollas: "onions", cuestan: "cost", pregunta: "asks", veinte: "twenty", kilo: "kilo", mangos: "mangoes", dulces: "sweet", paga: "pays" },
+    questions: [{ q: "¿Cuándo van al mercado?", options: ["El sábado", "El lunes", "El viernes"], answer: "El sábado" }, { q: "¿Cuánto cuestan los tomates?", options: ["Veinte pesos el kilo", "Diez pesos el kilo", "Cien pesos el kilo"], answer: "Veinte pesos el kilo" }, { q: "¿Qué quieren los niños?", options: ["Mangos", "Tomates", "Pan"], answer: "Mangos" }] },
+  { id: "cena", level: "all", min: 36, title: "La cena en familia", title_en: "Family dinner",
+    pages: [SP("Son las siete. Es hora de cenar.", "It's seven o'clock. It's time for dinner.", "kitchen", []), SP("Mamá prepara sopa y Papá pone la mesa.", "Mom makes soup and Dad sets the table.", "kitchen", ["mom", "dad"]), SP("Los niños se lavan las manos.", "The kids wash their hands.", "kitchen", ["girl", "boy"]), SP("Todos se sientan y dicen: «¡Buen provecho!»", "Everyone sits down and says: \"Enjoy your meal!\"", "kitchen", ["mom", "dad", "girl", "boy"]), SP("Hablan de su día en español.", "They talk about their day in Spanish.", "kitchen", ["mom", "dad", "girl", "boy"]), SP("Después, todos ayudan a limpiar.", "Afterwards, everyone helps clean up.", "kitchen", ["mom", "girl", "boy"])],
+    words: { siete: "seven", hora: "time / hour", cenar: "to have dinner", prepara: "makes", sopa: "soup", pone: "sets / puts", mesa: "table", lavan: "wash (se lavan = wash themselves)", manos: "hands", sientan: "sit", provecho: "enjoy (buen provecho)", hablan: "talk", ayudan: "help", limpiar: "to clean" },
+    questions: [{ q: "¿A qué hora cenan?", options: ["A las siete", "A las tres", "A las diez"], answer: "A las siete" }, { q: "¿Qué prepara Mamá?", options: ["Sopa", "Pizza", "Tacos"], answer: "Sopa" }, { q: "¿Qué dicen antes de comer?", options: ["¡Buen provecho!", "¡Buenas noches!", "¡Feliz cumpleaños!"], answer: "¡Buen provecho!" }] },
+  { id: "lluvia", level: "all", min: 60, title: "Un día de lluvia", title_en: "A rainy day",
+    pages: [SP("Hoy llueve mucho. No podemos ir al parque.", "It's raining a lot today. We can't go to the park.", "rain", ["girl", "boy"]), SP("Mi hermano está aburrido.", "My brother is bored.", "rain", ["boy"]), SP("Entonces hacemos un fuerte con almohadas.", "So we make a fort with pillows.", "bedroom", ["girl", "boy"]), SP("Leemos un cuento con una linterna.", "We read a story with a flashlight.", "bedroom", ["girl", "boy"]), SP("Por la tarde, sale el sol y hay un arcoíris.", "In the afternoon, the sun comes out and there is a rainbow.", "park", ["girl", "boy"]), SP("¡Fue un día muy divertido!", "It was a very fun day!", "park", ["girl", "boy", "dog"])],
+    words: { llueve: "it rains", podemos: "we can", parque: "park", hermano: "brother", aburrido: "bored", hacemos: "we make", fuerte: "fort", almohadas: "pillows", leemos: "we read", cuento: "story", linterna: "flashlight", tarde: "afternoon", sale: "comes out", "arcoíris": "rainbow", divertido: "fun" },
+    questions: [{ q: "¿Qué tiempo hace hoy?", options: ["Llueve", "Hace sol", "Nieva"], answer: "Llueve" }, { q: "¿Qué hacen con almohadas?", options: ["Un fuerte", "Una pizza", "Un dibujo"], answer: "Un fuerte" }, { q: "¿Qué hay por la tarde?", options: ["Un arcoíris", "Una tormenta", "Nieve"], answer: "Un arcoíris" }] },
+];
+function storiesFor(profile) {
+  const list = profile.level === "k5" ? STORIES.filter((s) => s.level === "k5") : STORIES.filter((s) => s.level === "kids" || s.level === "all");
+  return list.slice().sort((a, b) => a.min - b.min);
+}
+const storyUnlocked = (s, p) => doneDaySet(p).size + 5 >= s.min;
+// Every word on a page, with a meaning when we have one.
+const GLOSS = (() => {
+  const g = {};
+  ALL_WORDS.forEach((w) => { if (w && w.es && w.en) { const k = normText(w.es.replace(/^(el|la|los|las|un|una) /, "")); if (k && !k.includes(" ") && !g[k]) g[k] = w.en.replace(/^the /, ""); } });
+  return g;
+})();
+function glossFor(story, word) {
+  const k = normText(word);
+  if (!k) return null;
+  const sw = story.words || {};
+  for (const key of Object.keys(sw)) if (normText(key) === k) return sw[key];
+  return GLOSS[k] || null;
+}
+const tokens = (text) => String(text).split(/(\s+)/);
+// Accept an AI story only if it is the right shape and safe to show.
+function cleanAIStory(raw, level) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.pages)) return null;
+  if (!aiSafeAll(raw.title, raw.title_en, raw.pages, raw.words, raw.questions)) return null;
+  const maxPages = level === "k5" ? 6 : 8;
+  const pages = raw.pages.filter((p) => p && typeof p.es === "string" && p.es.trim() && typeof p.en === "string").slice(0, maxPages)
+    .map((p, i) => ({ es: p.es.trim().slice(0, 220), en: p.en.trim().slice(0, 260), scene: ["park", "kitchen", "bedroom", "field", "stage", "studio", "market"][i % 7], who: [] }));
+  if (pages.length < 3) return null;
+  if (level === "k5" && pages.some((p) => p.es.split(/\s+/).length > 10)) return null;
+  const words = {};
+  (Array.isArray(raw.words) ? raw.words : []).slice(0, 10).forEach((w) => { if (w && typeof w.es === "string" && typeof w.en === "string" && w.es.trim()) words[w.es.trim().slice(0, 40)] = w.en.trim().slice(0, 60); });
+  const questions = (Array.isArray(raw.questions) ? raw.questions : []).filter((q) => q && typeof q.q === "string" && Array.isArray(q.options) && q.options.length === 3 && q.options.includes(q.answer) && (level !== "k5" || q.options.every((o) => String(o).length <= 6 && !/[a-záéíóúñ]/i.test(String(o))))).slice(0, 3)
+    .map((q) => ({ q: q.q.slice(0, 160), options: q.options.map((o) => String(o).slice(0, 60)), answer: String(q.answer).slice(0, 60) }));
+  return { id: "ai-" + hashStr(pages.map((p) => p.es).join("|")).toString(36), ai: true, level, min: 0, title: String(raw.title || "Un cuento nuevo").slice(0, 60), title_en: String(raw.title_en || "A new story").slice(0, 80), pages, words, questions };
+}
+
+if (typeof window !== "undefined") { window.__ecVoice.record = (o) => recordWav(o); window.__ecVoice.aiSafe = (t) => aiSafe(t); }
+
+
+// ============================================================
+// v13 UI: pronunciation coach, sound practice, picture stories,
+// the parents' corner, Mamá's voice studio, the dinner phrase.
+// ============================================================
+const card = { background: "#fff", borderRadius: 16, padding: 16, boxShadow: "0 2px 0 #EFE3D3, 0 8px 20px rgba(120,80,60,.07)" };
+const monoLbl = (color) => ({ font: `700 10px ${F_MONO}`, letterSpacing: ".12em", color, marginBottom: 6 });
+const scoreColor = (s) => (s >= 80 ? "#2E9E5B" : s >= 60 ? "#C98A1B" : "#D0453A");
+const profileOf = (id) => PROFILES.find((p) => p.id === id) || PROFILES[0];
+const accFor = (id) => { const t = themeOf(id); return t.kind === "stadium" ? NAVY : t.name; };
+function TopBar({ onExit, title, color }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+      <button onClick={onExit} aria-label="Close" style={{ border: 0, background: "transparent", color: MUTED, font: "700 15px 'Work Sans', sans-serif", cursor: "pointer", padding: 0 }}>✕ Cerrar</button>
+      {title && <div style={{ ...monoLbl(color || MUTED), marginBottom: 0, marginLeft: "auto" }}>{title}</div>}
+    </div>
+  );
+}
+function Stars({ n }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center", gap: 6 }} aria-label={`${n} stars`}>
+      {[1, 2, 3].map((k) => (
+        <svg key={k} width="44" height="44" viewBox="0 0 50 50" className={k <= n ? "ec-pop" : ""}>
+          <path d="M25 4 L31 18 L46 19 L35 29 L38 45 L25 37 L12 45 L15 29 L4 19 L19 18 Z" fill={k <= n ? YEL : "#EFE3D3"} stroke={k <= n ? NAVY : "#DDD0BD"} strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+// ---------- pronunciation coach: records, grades every word and sound, gives one tip ----------
+function PronounceCheck({ es, onPass, label }) {
+  const pid = CURRENT_PID;
+  const prof = profileOf(pid);
+  const kid = prof.level === "k5";
+  const pass = passMark(prof.level);
+  const [state, setState] = useState("idle"); // idle | recording | sending | result | error | denied
+  const [res, setRes] = useState(null);
+  const [tries, setTries] = useState(0);
+  const [lvl, setLvl] = useState(0);
+  const [why, setWhy] = useState("");
+  const recRef = useRef(null);
+  const lastAudio = useRef(null);
+  useEffect(() => { setState("idle"); setRes(null); setTries(0); }, [es]);
+  useEffect(() => () => { try { recRef.current && recRef.current.stop(); } catch (e) {} }, []);
+  const start = async () => {
+    stopAudio();
+    setState("recording"); setLvl(0); setRes(null);
+    let audio;
+    try {
+      const rec = recordWav({ maxMs: Math.min(12000, 2600 + es.split(/\s+/).length * 700), onLevel: setLvl });
+      recRef.current = rec;
+      audio = await rec.done;
+    } catch (e) {
+      setState(e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "denied" : "error");
+      setWhy("mic");
+      return;
+    }
+    if (!audio || audio.peak < 0.02) { setState("error"); setWhy("quiet"); return; }
+    setState("sending");
+    lastAudio.current = audio.b64;
+    try {
+      let r;
+      try { r = await assessPronunciation(es, audio.b64); }
+      catch (e1) { if (e1.message !== "busy") throw e1; await new Promise((ok) => setTimeout(ok, 1500)); r = await assessPronunciation(es, audio.b64); }
+      setTries((t) => t + 1);
+      if (!r || r.status !== "Success" || !r.words || !r.words.length) { setState("error"); setWhy("nomatch"); return; }
+      setRes(r);
+      setState("result");
+      loadSoundStats(pid).then((s) => saveSoundStats(pid, updateSoundStats(s, r.words)));
+      if (r.pron >= pass) Sound.chime(); else Sound.soft();
+    } catch (e) { setState("fallback"); }
+  };
+  const msgs = {
+    quiet: kid ? "No te escuché. ¡Más fuerte!" : "I couldn't hear you. Hold the phone closer and try again.",
+    nomatch: kid ? "No entendí. Escucha y repite." : "I couldn't make out the words. Listen once, then try again.",
+    mic: "The mic couldn't start. Use the buttons below.",
+    net: "Grading isn't available right now. Use the buttons below.",
+  };
+  if (state === "fallback") return <MicCheckBasic es={es} onPass={onPass} label={label} />;
+  if (state === "idle") return <div className="mb-4"><ChunkyBtn onClick={start} color="blue" full><span className="inline-flex items-center gap-2 justify-center"><MicIcon /> {label || "Dilo, te escucho"}</span></ChunkyBtn></div>;
+  if (state === "recording") {
+    return (
+      <div className="mb-4 text-center" data-testid="recording">
+        <div style={{ width: 86, height: 86, margin: "0 auto 8px", borderRadius: "50%", background: "#FDE3E1", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 0 0 ${6 + lvl * 22}px rgba(224,69,58,${0.12 + lvl * 0.2})`, transition: "box-shadow .08s", color: RED }}><MicIcon size={34} /></div>
+        <p style={{ fontWeight: 700, color: RED }}>{kid ? "¡Habla ahora!" : "Escuchando… habla ahora"}</p>
+        <button onClick={() => recRef.current && recRef.current.stop()} style={{ marginTop: 6, border: `2px solid ${RED}`, background: "#fff", color: RED, borderRadius: 12, padding: "6px 16px", fontWeight: 700, cursor: "pointer" }}>Listo</button>
+      </div>
+    );
+  }
+  if (state === "sending") return <div className="mb-4 text-center" style={{ padding: 18, color: MUTED, fontWeight: 700 }}><span className="ec-spin" style={{ display: "inline-block", width: 18, height: 18, border: `3px solid #E3D7C2`, borderTopColor: NAVY, borderRadius: "50%", verticalAlign: "-3px", marginRight: 8 }} />Calificando…</div>;
+  if (state === "error" || state === "denied") {
+    return (
+      <div className="mb-4" style={{ ...card, background: "#FFF6E5", textAlign: "center" }}>
+        <p style={{ fontSize: 13, fontWeight: 700, color: "#8A5A06", marginBottom: 8 }}>{state === "denied" ? "Mic permission is blocked. In the phone's Settings, allow the microphone for Safari or Chrome." : msgs[why] || msgs.net}</p>
+        {state !== "denied" && <ChunkyBtn onClick={start} color="blue" full><span className="inline-flex items-center gap-2 justify-center"><MicIcon /> Otra vez</span></ChunkyBtn>}
+      </div>
+    );
+  }
+  const r = res;
+  const ok = r.pron >= pass && r.completeness >= 50;
+  const ws = worstSound(r.words);
+  const info = ws && SOUND_INFO[ws.sound];
+  const weakWord = !info ? r.words.filter((w) => w.error !== "Omission" && w.accuracy < 60).sort((a, b) => a.accuracy - b.accuracy)[0] : null;
+  const stars = !ok ? 1 : r.pron >= 85 ? 3 : 2;
+  return (
+    <div className="mb-4" data-testid="pron-result" data-score={r.pron} data-pass={ok ? "1" : "0"} style={{ ...card, border: `2px solid ${ok ? "#BFE6CC" : "#F6D9A8"}` }}>
+      {kid ? <Stars n={stars} /> : (
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "baseline", gap: 6 }}>
+          <b style={{ font: `700 40px ${F_NUM}`, color: scoreColor(r.pron) }}>{r.pron}</b><span style={{ color: MUTED, fontWeight: 700 }}>/100</span>
+        </div>
+      )}
+      {!kid && <div style={{ display: "flex", justifyContent: "center", gap: 14, font: `400 11px ${F_MONO}`, color: MUTED, margin: "2px 0 10px" }}><span>SONIDOS {r.accuracy}</span><span>FLUIDEZ {r.fluency}</span><span>COMPLETO {r.completeness}</span></div>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", margin: "10px 0" }}>
+        {r.words.map((w, i) => (
+          <button key={i} onClick={() => speak(w.word, 0.6)} data-wscore={w.accuracy} style={{ border: w.error === "Omission" ? "2px dashed #CDBFAA" : `2px solid ${scoreColor(w.accuracy)}`, background: w.error === "Omission" ? "#fff" : scoreColor(w.accuracy) + "18", color: w.error === "Omission" ? "#B5A890" : scoreColor(w.accuracy), borderRadius: 10, padding: "4px 10px", font: "700 17px 'Work Sans', sans-serif", textDecoration: w.error === "Omission" ? "line-through" : "none", cursor: "pointer" }}>{w.word}</button>
+        ))}
+      </div>
+      {info && (
+        <div data-testid="sound-tip" data-sound={ws.sound} style={{ background: "#FFF8E7", borderRadius: 12, padding: "10px 12px", margin: "6px 0 10px" }}>
+          <div style={monoLbl("#8A5A06")}>{info.name.toUpperCase()} · «{ws.word}»</div>
+          <p style={{ fontSize: 14, color: INK, margin: 0 }}>{kid ? info.kid : info.tip}</p>
+          <button onClick={() => speak(ws.word, 0.6)} style={{ marginTop: 6, border: 0, background: "transparent", color: NAVY, fontWeight: 700, cursor: "pointer", padding: 0, display: "inline-flex", gap: 6, alignItems: "center" }}><SpeakerIcon size={16} /> Escucha «{ws.word}» despacio</button>
+        </div>
+      )}
+      {weakWord && (
+        <div data-testid="sound-tip" data-sound="word" style={{ background: "#FFF8E7", borderRadius: 12, padding: "10px 12px", margin: "6px 0 10px" }}>
+          <div style={monoLbl("#8A5A06")}>«{weakWord.word}»</div>
+          <p style={{ fontSize: 14, color: INK, margin: 0 }}>{kid ? "Escucha despacio y repite." : "This word needs another try. Listen slowly, then copy every sound."}</p>
+          <button onClick={() => speak(weakWord.word, 0.6)} style={{ marginTop: 6, border: 0, background: "transparent", color: NAVY, fontWeight: 700, cursor: "pointer", padding: 0, display: "inline-flex", gap: 6, alignItems: "center" }}><SpeakerIcon size={16} /> Escucha «{weakWord.word}» despacio</button>
+        </div>
+      )}
+      {ok ? (
+        <ChunkyBtn onClick={() => onPass(r.pron)} full>{r.pron >= 90 ? "¡Perfecto! Continuar →" : "¡Muy bien! Continuar →"}</ChunkyBtn>
+      ) : (
+        <div className="grid gap-2">
+          <div className="flex items-center justify-center gap-2 text-sm font-bold" style={{ color: MUTED }}>Escucha y repite: <AudioBtn text={es} slow /></div>
+          <ChunkyBtn onClick={start} color="blue" full><span className="inline-flex items-center gap-2 justify-center"><MicIcon /> Otra vez · intento {tries + 1}</span></ChunkyBtn>
         </div>
       )}
     </div>
   );
 }
+function MicCheck(props) {
+  return speechReady() ? <PronounceCheck {...props} /> : <MicCheckBasic {...props} />;
+}
+
+// ---------- sound coach ----------
+function SoundCoach({ profile, name, onExit, onXP }) {
+  const kid = profile.level === "k5";
+  const acc = accFor(profile.id);
+  const [stats, setStats] = useState(null);
+  const [drill, setDrill] = useState(null);
+  const [i, setI] = useState(0);
+  useEffect(() => { loadSoundStats(profile.id).then(setStats); }, [drill]);
+  const list = kid ? ["rr", "r", "j", "ñ", "a", "e", "i", "o", "u", "b"] : COACH_SOUNDS;
+  if (!stats) return <div style={{ padding: 40, textAlign: "center", color: MUTED }}>…</div>;
+  if (drill) {
+    const info = SOUND_INFO[drill];
+    const items = [...new Set([...info.words, ...info.pairs.flat()])].slice(0, kid ? 4 : 6);
+    const cur = items[i];
+    const next = () => { if (i + 1 < items.length) setI(i + 1); else { onXP(10); setDrill(null); setI(0); } };
+    return (
+      <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px" }} data-testid="sound-drill" data-sound={drill}>
+        <TopBar onExit={() => { setDrill(null); setI(0); }} title={`${i + 1} / ${items.length}`} color={acc} />
+        <div style={{ ...card, marginBottom: 14 }}>
+          <div style={monoLbl(acc)}>{info.name.toUpperCase()}</div>
+          <p style={{ margin: 0, fontSize: 15 }}>{kid ? info.kid : info.tip}</p>
+          {!kid && info.pairs.length > 0 && <p style={{ margin: "8px 0 0", fontSize: 13, color: MUTED }}>Hear the difference: {info.pairs.map((p) => `${p[0]} / ${p[1]}`).join(" · ")}</p>}
+        </div>
+        <div style={{ ...card, textAlign: "center" }} key={cur}>
+          <div style={{ fontFamily: F_SERIF, fontSize: 40, color: INK, margin: "4px 0 8px" }}>{cur}</div>
+          <div className="mb-4 flex justify-center"><AudioBtn text={cur} big slow /></div>
+          <MicCheck es={cur} onPass={next} label="Dilo, te escucho" />
+          {!speechReady() && <p style={{ fontSize: 12, color: MUTED, margin: "0 0 10px" }}>{kid ? "Dilo 3 veces. Luego toca Siguiente." : "Say it out loud 3 times, then tap Siguiente."}</p>}
+          <ChunkyBtn onClick={next} color="gray" full>{i + 1 < items.length ? "Siguiente" : "Terminar +10 XP"}</ChunkyBtn>
+        </div>
+      </div>
+    );
+  }
+  const scored = list.filter((k) => stats[k] && stats[k].n >= 2).sort((a, b) => stats[a].avg - stats[b].avg);
+  const pickNext = scored.length ? scored.slice(0, 2) : kid ? ["rr", "a"] : ["rr", "r"];
+  return (
+    <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px" }} data-testid="sounds">
+      <TopBar onExit={onExit} />
+      <h2 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 30, margin: "0 0 4px", color: INK }}>{kid ? "Calentamiento de sonidos" : "Mis sonidos"}</h2>
+      <p style={{ color: MUTED, fontSize: 14, margin: "0 0 14px" }}>{kid ? "Escucha y repite." : speechReady() ? `Every time ${name} speaks, the app scores each sound. Practice the lowest ones.` : "Listen, copy, and learn how each Spanish sound is made."}</p>
+      <div style={{ ...monoLbl(acc) }}>TE RECOMIENDO</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        {pickNext.map((k) => <button key={k} onClick={() => setDrill(k)} data-sound={k} style={{ ...card, border: `2px solid ${acc}`, cursor: "pointer", textAlign: "left" }}><div style={{ font: `700 24px ${F_NUM}`, color: acc }}>{SOUND_INFO[k].label}</div><div style={{ fontSize: 13, color: INK }}>{SOUND_INFO[k].name}</div></button>)}
+      </div>
+      <div style={{ ...monoLbl(acc) }}>TODOS LOS SONIDOS</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8 }}>
+        {list.map((k) => {
+          const s = stats[k];
+          return (
+            <button key={k} onClick={() => setDrill(k)} data-sound={k} style={{ ...card, padding: "10px 6px", textAlign: "center", cursor: "pointer" }}>
+              <div style={{ font: `700 20px ${F_NUM}`, color: INK }}>{SOUND_INFO[k].label}</div>
+              <div style={{ height: 5, background: "#F1E8DB", borderRadius: 4, margin: "6px 6px 4px", overflow: "hidden" }}><div style={{ height: "100%", width: `${s ? s.avg : 0}%`, background: s ? scoreColor(s.avg) : "transparent" }} /></div>
+              <div style={{ font: `400 10px ${F_MONO}`, color: MUTED }}>{s && s.n >= 2 ? s.avg : "·"}</div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------- story pictures ----------
+function Who({ who, x }) {
+  const s = (c) => ({ stroke: NAVY, strokeWidth: 2.2, strokeLinejoin: "round", strokeLinecap: "round", fill: c });
+  const skin = "#F2C9A0";
+  const person = (dress, hair, long, extra) => (
+    <g transform={`translate(${x} 92)`}>
+      {long && <path d="M-11 -46 C-16 -30 -14 -18 -10 -12 L10 -12 C14 -18 16 -30 11 -46 Z" {...s(hair)} />}
+      <path d="M-13 0 L-9 -28 L9 -28 L13 0 Z" {...s(dress)} />
+      <path d="M-5 0 L-5 14 M5 0 L5 14" {...s("none")} strokeWidth="3" />
+      <circle cx="0" cy="-38" r="11" {...s(skin)} />
+      <path d="M-11 -40 C-11 -54 11 -54 11 -40 C6 -46 -6 -46 -11 -40 Z" {...s(hair)} />
+      <circle cx="-4" cy="-38" r="1.4" fill={NAVY} /><circle cx="4" cy="-38" r="1.4" fill={NAVY} />
+      <path d="M-3 -33 C-1 -31 1 -31 3 -33" {...s("none")} strokeWidth="1.6" />
+      {extra}
+    </g>
+  );
+  switch (who) {
+    case "girl": return person("#F7A6C1", "#4A2F25", false, <circle cx="0" cy="-53" r="5" {...s("#4A2F25")} />);
+    case "girl2": return person("#86CFC3", "#2B1C16", true);
+    case "boy": return person("#FFFFFF", "#6B4A2E", false, <><path d="M-11 -44 C-11 -55 11 -55 11 -45 Z" {...s(RED)} /><path d="M9 -46 L19 -44 L18 -41 L9 -42 Z" {...s(RED)} /><text x="0" y="-9" textAnchor="middle" fontSize="11" fontWeight="700" fill={RED} fontFamily={F_NUM}>6</text></>);
+    case "friend": return person("#7ED6A0", "#2B1C16", false);
+    case "mom": return person("#B79CE3", "#3A2418", true);
+    case "dad": return person("#1F3A5F", "#2B1C16", false);
+    case "lady": return person("#E8D8C4", "#B9B4AE", false, <rect x="-8" y="-24" width="16" height="18" rx="2" {...s("#FFFFFF")} />);
+    case "robo": return <g transform={`translate(${x - 26} 54)`}><RoboIcon size={52} /><rect x="14" y="50" width="24" height="18" rx="4" fill="#C7D3E3" stroke={NAVY} strokeWidth="2.5" /><path d="M16 68 L14 78 M36 68 L38 78" stroke={NAVY} strokeWidth="4" strokeLinecap="round" /></g>;
+    case "dino": return <g transform={`translate(${x - 30} 62)`}><DinoArt /></g>;
+    case "dog": return (
+      <g transform={`translate(${x} 96)`}>
+        <ellipse cx="0" cy="-10" rx="18" ry="10" {...s("#D9583B")} />
+        <circle cx="16" cy="-22" r="9" {...s("#D9583B")} />
+        <path d="M12 -30 L10 -38 L17 -31 Z" {...s("#A63A22")} />
+        <circle cx="19" cy="-23" r="1.5" fill={NAVY} />
+        <path d="M-12 -2 L-12 6 M-4 -1 L-4 6 M6 -1 L6 6 M13 -2 L13 6" {...s("none")} strokeWidth="3" />
+        <path d="M-18 -12 C-26 -16 -26 -24 -22 -26" {...s("none")} strokeWidth="3" />
+      </g>
+    );
+    default: return null;
+  }
+}
+function Scene({ scene, who }) {
+  const bg = {
+    studio: <><rect width="320" height="180" fill="#FBE3EA" /><rect y="120" width="320" height="60" fill="#E2B98B" /><rect x="190" y="22" width="110" height="80" rx="4" fill="#DDEFF5" stroke="#B9CFD8" strokeWidth="4" /><line x1="10" y1="82" x2="310" y2="82" stroke="#B88A5A" strokeWidth="5" strokeLinecap="round" /></>,
+    bedroom: <><rect width="320" height="180" fill="#E6E0F5" /><rect y="128" width="320" height="52" fill="#CDB7A0" /><rect x="214" y="20" width="80" height="62" rx="6" fill="#1F3A5F" stroke="#fff" strokeWidth="5" /><circle cx="270" cy="40" r="10" fill="#FFE9A8" /><circle cx="236" cy="56" r="2" fill="#fff" /><circle cx="250" cy="34" r="1.6" fill="#fff" /><rect x="20" y="96" width="120" height="40" rx="8" fill="#F7A6C1" stroke={NAVY} strokeWidth="2.5" /><rect x="20" y="84" width="34" height="18" rx="6" fill="#fff" stroke={NAVY} strokeWidth="2.5" /></>,
+    stage: <><rect width="320" height="180" fill="#3A2340" /><circle cx="160" cy="110" r="78" fill="#FFE9A8" opacity=".35" /><rect y="132" width="320" height="48" fill="#B07A4A" /><path d="M0 0 H70 C60 50 64 110 50 140 H0 Z" fill="#B0413E" /><path d="M320 0 H250 C260 50 256 110 270 140 H320 Z" fill="#B0413E" /><rect width="320" height="16" fill="#8E2F2C" /></>,
+    piano: <><rect width="320" height="180" fill="#EAF5F2" /><rect y="130" width="320" height="50" fill="#C9A27A" /><rect x="196" y="56" width="104" height="74" rx="6" fill="#2A2A33" /><rect x="202" y="98" width="92" height="14" fill="#fff" />{[0, 1, 2, 3, 4, 5].map((k) => <rect key={k} x={208 + k * 15} y="98" width="6" height="8" fill="#2A2A33" />)}<rect x="230" y="64" width="34" height="22" fill="#FFF8E7" /></>,
+    field: <><rect width="320" height="180" fill="#9ED3F2" /><rect y="96" width="320" height="84" fill="#52B970" /><path d="M160 104 L250 150 L160 196 L70 150 Z" fill="#D9A066" /><path d="M160 112 L232 150 L160 188 L88 150 Z" fill="#5CC27C" />{[[250, 150], [160, 112], [70, 150]].map(([x, y], k) => <rect key={k} x={x - 6} y={y - 6} width="12" height="12" transform={`rotate(45 ${x} ${y})`} fill="#fff" stroke={NAVY} strokeWidth="2" />)}<circle cx="40" cy="30" r="14" fill="#FFE27A" /></>,
+    park: <><rect width="320" height="180" fill="#BFE3F7" /><rect y="118" width="320" height="62" fill="#7ED6A0" /><circle cx="270" cy="34" r="18" fill="#FFE27A" /><rect x="40" y="70" width="12" height="52" fill="#9A6A42" /><circle cx="46" cy="60" r="30" fill="#4FBF7A" /></>,
+    kitchen: <><rect width="320" height="180" fill="#FFF3DD" />{Array.from({ length: 10 }, (_, k) => <rect key={k} x={k * 32} y="40" width="30" height="30" fill="none" stroke="#F1DDB8" strokeWidth="2" />)}<rect x="40" y="112" width="240" height="14" rx="4" fill="#C9A27A" stroke={NAVY} strokeWidth="2" /><path d="M140 112 C140 92 180 92 180 112 Z" fill="#E0453A" stroke={NAVY} strokeWidth="2" /></>,
+    market: <><rect width="320" height="180" fill="#FFF3DD" /><rect y="132" width="320" height="48" fill="#E4C9A0" />{Array.from({ length: 8 }, (_, k) => <path key={k} d={`M${k * 40} 20 h40 v22 c-10 10 -30 10 -40 0 z`} fill={k % 2 ? "#fff" : "#E0453A"} />)}<rect x="30" y="100" width="260" height="34" fill="#B88A5A" stroke={NAVY} strokeWidth="2" />{Array.from({ length: 12 }, (_, k) => <circle key={k} cx={46 + k * 21} cy="96" r="9" fill={k % 3 === 0 ? "#E0453A" : k % 3 === 1 ? "#F2A21B" : "#7ED6A0"} stroke={NAVY} strokeWidth="1.5" />)}</>,
+    workshop: <><rect width="320" height="180" fill="#DDE5EE" /><rect y="130" width="320" height="50" fill="#9AA8B8" />{[[60, 40, 16], [96, 56, 10], [260, 46, 20]].map(([x, y, r], k) => <circle key={k} cx={x} cy={y} r={r} fill="none" stroke="#7C8DA3" strokeWidth="6" strokeDasharray="5 4" />)}</>,
+    rain: <><rect width="320" height="180" fill="#C9D3DE" /><rect x="40" y="18" width="240" height="110" rx="8" fill="#8FA3B8" stroke="#fff" strokeWidth="6" />{Array.from({ length: 18 }, (_, k) => <line key={k} x1={56 + (k % 9) * 26} y1={30 + Math.floor(k / 9) * 46} x2={50 + (k % 9) * 26} y2={50 + Math.floor(k / 9) * 46} stroke="#E8F1FA" strokeWidth="3" strokeLinecap="round" />)}<rect y="128" width="320" height="52" fill="#CDB7A0" /></>,
+  }[scene] || <rect width="320" height="180" fill="#FFF3DD" />;
+  const people = who || [];
+  const slots = people.map((_, k) => 160 + (k - (people.length - 1) / 2) * 62);
+  return (
+    <svg viewBox="0 0 320 180" style={{ width: "100%", display: "block", borderRadius: 14 }} data-scene={scene} aria-hidden="true">
+      {bg}
+      {people.map((w, k) => <Who key={w + k} who={w} x={slots[k]} />)}
+    </svg>
+  );
+}
+
+// ---------- stories ----------
+function StoryList({ profile, name, progress, onOpen, onExit }) {
+  const acc = accFor(profile.id);
+  const list = storiesFor(profile);
+  const read = progress.stories || {};
+  const [ai, setAi] = useState({ state: "idle" });
+  const makeAI = async () => {
+    setAi({ state: "loading" });
+    try {
+      const [srs, log, pl] = await Promise.all([loadSRS(profile.id), loadTutorLog(), loadPlacement(profile.id)]);
+      const learner = buildLearnerProfile(profile, name, progress, pl, srs, log);
+      const theme = pick(mulberry32(Date.now() % 9973), profile.interests || ["un día divertido"]);
+      const raw = await tutorPost("/story", { learner, theme }, 45000);
+      const st = cleanAIStory(raw, profile.level === "k5" ? "k5" : "kids");
+      if (!st) throw new Error("bad-story");
+      await appendTutorLog(st.pages.map((p) => logEntry(profile.id, p.es, p.en, "story")));
+      setAi({ state: "idle" });
+      onOpen(st);
+    } catch (e) { setAi({ state: "error" }); }
+  };
+  return (
+    <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px" }} data-testid="stories">
+      <TopBar onExit={onExit} />
+      <h2 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 32, margin: "0 0 4px", color: INK }}>Cuentos</h2>
+      <p style={{ color: MUTED, fontSize: 14, margin: "0 0 14px" }}>{profile.level === "k5" ? "Picture stories read out loud. Tap any word to hear it." : "Tap any word for its meaning. Read it out loud and the app listens."}</p>
+      {tutorReady() && (
+        <button onClick={makeAI} disabled={ai.state === "loading"} data-testid="ai-story" style={{ ...card, width: "100%", textAlign: "left", border: `2px dashed ${acc}`, cursor: "pointer", marginBottom: 14 }}>
+          <div style={monoLbl(acc)}>HECHO PARA {name.toUpperCase()}</div>
+          <div style={{ fontFamily: F_SERIF, fontSize: 19, color: INK }}>{ai.state === "loading" ? "Escribiendo tu cuento…" : "Un cuento nuevo"}</div>
+          <div style={{ fontSize: 13, color: MUTED }}>{ai.state === "error" ? "The tutor couldn't write one right now. Try again in a minute." : "The tutor writes a fresh story with the words you know."}</div>
+        </button>
+      )}
+      <div className="grid gap-3">
+        {list.map((s) => {
+          const open = storyUnlocked(s, progress);
+          const done = read[s.id];
+          return (
+            <button key={s.id} disabled={!open} onClick={() => onOpen(s)} data-story={s.id} data-open={open ? "1" : "0"} style={{ ...card, display: "flex", gap: 12, alignItems: "center", textAlign: "left", cursor: open ? "pointer" : "default", opacity: open ? 1 : 0.55, border: 0, padding: 10 }}>
+              <div style={{ width: 96, flexShrink: 0 }}><Scene scene={s.pages[0].scene} who={s.pages[0].who.slice(0, 2)} /></div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontFamily: F_SERIF, fontSize: 18, color: INK, lineHeight: 1.15 }}>{s.title}</div>
+                <div style={{ fontSize: 12, color: MUTED }}>{s.title_en} · {s.pages.length} pages</div>
+                <div style={{ font: `700 10px ${F_MONO}`, letterSpacing: ".1em", color: done ? "#2E9E5B" : acc, marginTop: 4 }}>{done ? `✓ LEÍDO · ${done.correct}/${s.questions.length}` : open ? "NUEVO" : `SE ABRE AL TERMINAR ${Math.max(1, s.min - 5)} DÍAS`}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+function StoryReader({ story, profile, onDone, onExit }) {
+  const kid = profile.level === "k5";
+  const acc = accFor(profile.id);
+  const [i, setI] = useState(0);
+  const [mode, setMode] = useState("read"); // read | quiz | done
+  const [gloss, setGloss] = useState(null);
+  const [mic, setMic] = useState(false);
+  const [q, setQ] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [correct, setCorrect] = useState(0);
+  const page = story.pages[i];
+  useEffect(() => { setGloss(null); setMic(false); if (mode === "read" && kid) { const t = setTimeout(() => speak(page.es, 0.8), 350); return () => clearTimeout(t); } }, [i, mode]);
+  useEffect(() => { if (mode === "quiz" && kid && story.questions[q]) { const t = setTimeout(() => speak(story.questions[q].q), 300); return () => clearTimeout(t); } }, [q, mode]);
+  useEffect(() => { if (mode === "quiz" && !story.questions[q]) setMode("done"); }, [mode, q]);
+  useEffect(() => () => stopAudio(), []);
+  useEffect(() => { if (mode === "done") Sound.run(); }, [mode]);
+  if (mode === "done") {
+    const xp = 20 + 5 * correct;
+    return (
+      <div style={{ maxWidth: 520, margin: "0 auto", padding: "40px 18px", textAlign: "center" }} data-testid="story-done">
+        <Stars n={Math.max(1, correct)} />
+        <h2 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 30, color: INK, margin: "10px 0 4px" }}>¡Cuento terminado!</h2>
+        <p style={{ color: MUTED, fontWeight: 700 }}>{correct} of {story.questions.length} answers right · +{xp} XP</p>
+        <div style={{ marginTop: 18 }}><ChunkyBtn onClick={() => onDone({ id: story.id, correct, total: story.questions.length, xp, ai: !!story.ai })} full>Volver a los cuentos</ChunkyBtn></div>
+      </div>
+    );
+  }
+  if (mode === "quiz") {
+    const qq = story.questions[q];
+    if (!qq) return null;
+    const answered = picked !== null;
+    return (
+      <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px" }} data-testid="story-quiz">
+        <TopBar onExit={onExit} title={`PREGUNTA ${q + 1} / ${story.questions.length}`} color={acc} />
+        <div style={{ ...card, textAlign: "center" }}>
+          <p style={{ fontFamily: F_SERIF, fontSize: 22, color: INK, margin: "4px 0" }}>{qq.q}</p>
+          {qq.en && <p style={{ color: MUTED, fontSize: 13, margin: "0 0 6px" }}>{qq.en}</p>}
+          <div className="mb-3 flex justify-center"><AudioBtn text={qq.q} /></div>
+          <div className={kid ? "grid grid-cols-3 gap-3" : "grid gap-2"}>
+            {qq.options.map((o) => {
+              const isAns = o === qq.answer, isPick = o === picked;
+              const bgc = !answered ? "#fff" : isAns ? "#E3F5EA" : isPick ? "#FDE3E1" : "#fff";
+              return <button key={o} data-qopt={isAns ? "1" : "0"} disabled={answered} onClick={() => { setPicked(o); if (isAns) { setCorrect((c) => c + 1); Sound.chime(); } else Sound.soft(); }} style={{ border: `2px solid ${answered && isAns ? "#2E9E5B" : "#EADFCF"}`, background: bgc, borderRadius: 14, padding: kid ? "16px 0" : "12px 14px", font: kid ? "400 36px system-ui" : "700 16px 'Work Sans', sans-serif", color: INK, cursor: answered ? "default" : "pointer", textAlign: kid ? "center" : "left" }}>{o}</button>;
+            })}
+          </div>
+          {answered && <div style={{ marginTop: 14 }}><ChunkyBtn onClick={() => { setPicked(null); if (q + 1 < story.questions.length) setQ(q + 1); else setMode("done"); }} full color={picked === qq.answer ? "green" : "red"}>{picked === qq.answer ? "¡Correcto! Siguiente" : `Era: ${qq.answer} · Siguiente`}</ChunkyBtn></div>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px" }} data-testid="story-reader" data-page={i}>
+      <TopBar onExit={onExit} title={`${story.title.toUpperCase()} · ${i + 1}/${story.pages.length}`} color={acc} />
+      <Scene scene={page.scene} who={page.who} />
+      <div style={{ ...card, marginTop: 12 }}>
+        <p style={{ fontFamily: F_SERIF, fontSize: kid ? 28 : 24, lineHeight: 1.35, color: INK, margin: 0 }}>
+          {tokens(page.es).map((t, k) => /\s/.test(t) ? t : (
+            <span key={k} data-word={normText(t)} onClick={() => { const g = glossFor(story, t); setGloss({ w: t.replace(/[¿?¡!.,;:«»"“”…]/g, ""), g }); speak(t.replace(/[¿?¡!.,;:«»"“”…]/g, ""), 0.75); }} style={{ cursor: "pointer", borderBottom: glossFor(story, t) ? `2px dotted ${acc}` : "none" }}>{t}</span>
+          ))}
+        </p>
+        {gloss && <div data-testid="gloss" style={{ marginTop: 10, background: "#FFF8E7", borderRadius: 10, padding: "6px 10px", fontSize: 14 }}><b>{gloss.w}</b>{gloss.g ? ` = ${gloss.g}` : " · tap the speaker to hear it again"}</div>}
+        <p style={{ color: MUTED, fontSize: 14, margin: "10px 0 0" }}>{page.en}</p>
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <button onClick={() => speak(page.es, 0.8)} data-testid="read-to-me" style={{ border: `2px solid ${acc}`, background: "#fff", color: acc, borderRadius: 12, padding: "8px 12px", fontWeight: 700, display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer" }}><SpeakerIcon size={16} /> Léemelo</button>
+          <button onClick={() => speak(page.es, 0.6)} style={{ border: "2px solid #EADFCF", background: "#fff", color: INK, borderRadius: 12, padding: "8px 12px", fontWeight: 700, cursor: "pointer" }}>Más despacio</button>
+          <button onClick={() => setMic((m) => !m)} data-testid="read-myself" style={{ border: "2px solid #EADFCF", background: mic ? "#FDE3E1" : "#fff", color: INK, borderRadius: 12, padding: "8px 12px", fontWeight: 700, display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer" }}><MicIcon /> {kid ? "Repite conmigo" : "Lo leo yo"}</button>
+        </div>
+        {mic && <div style={{ marginTop: 12 }}><MicCheck es={page.es} onPass={() => { setMic(false); if (i + 1 < story.pages.length) setI(i + 1); }} label={kid ? "Repite" : "Leer en voz alta"} /></div>}
+      </div>
+      <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+        <button onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0} style={{ flex: 1, border: 0, background: "#F1E8DB", color: INK, borderRadius: 14, padding: 12, fontWeight: 700, opacity: i === 0 ? 0.4 : 1, cursor: "pointer" }}>← Atrás</button>
+        {i + 1 < story.pages.length
+          ? <button onClick={() => setI(i + 1)} data-testid="next-page" style={{ flex: 2, border: 0, background: acc, color: "#fff", borderRadius: 14, padding: 12, fontWeight: 700, cursor: "pointer" }}>Siguiente →</button>
+          : <button onClick={() => (story.questions.length ? setMode("quiz") : setMode("done"))} data-testid="to-quiz" style={{ flex: 2, border: 0, background: acc, color: "#fff", borderRadius: 14, padding: 12, fontWeight: 700, cursor: "pointer" }}>{story.questions.length ? "Preguntas →" : "Terminar"}</button>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- the dinner phrase ----------
+function DinnerCard({ names, dinner, onToggle, accent, stadium }) {
+  const t = todayStr();
+  const ph = dinnerFor(t);
+  const said = (dinner && dinner[t]) || {};
+  return (
+    <div data-testid="dinner" style={{ ...card, marginTop: 14, border: stadium ? `3px solid ${NAVY}` : 0, boxShadow: stadium ? `0 4px 0 ${NAVY}` : card.boxShadow }}>
+      <div style={{ ...monoLbl(accent), display: "flex", justifyContent: "space-between" }}><span>FRASE DE LA CENA</span><span style={{ color: MUTED }}>+{DINNER_XP} XP</span></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontFamily: stadium ? F_NUM : F_SERIF, fontWeight: stadium ? 700 : 400, fontSize: 20, color: INK, lineHeight: 1.2 }}>{ph.es}</div>
+          <div style={{ fontSize: 13, color: MUTED }}>{ph.en}</div>
+        </div>
+        <AudioBtn text={ph.es} />
+      </div>
+      <div style={{ fontSize: 12, color: MUTED, margin: "10px 0 6px" }}>Who said it at dinner today? Tap their name.</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {PROFILES.map((p) => {
+          const on = !!said[p.id];
+          const th = themeOf(p.id);
+          return <button key={p.id} onClick={() => onToggle(p.id)} data-dinner={p.id} data-on={on ? "1" : "0"} style={{ border: `2px solid ${th.key}`, background: on ? th.key : "#fff", color: INK, borderRadius: 20, padding: "5px 12px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{on ? "✓ " : ""}{names[p.id] || p.label}</button>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------- parents' corner ----------
+function ParentGate({ onPass, onExit }) {
+  const [pct, setPct] = useState(0);
+  const timer = useRef(null);
+  const start = () => {
+    let ticks = 0;
+    clearInterval(timer.current);
+    timer.current = setInterval(() => { ticks += 1; const p = Math.min(1, ticks / 62); setPct(p); if (p >= 1) { clearInterval(timer.current); onPass(); } }, 40);
+  };
+  const stop = () => { clearInterval(timer.current); setPct(0); };
+  useEffect(() => () => clearInterval(timer.current), []);
+  const c = 2 * Math.PI * 52;
+  return (
+    <div style={{ maxWidth: 520, margin: "0 auto", padding: "22px 18px 40px", textAlign: "center" }} data-testid="gate">
+      <TopBar onExit={onExit} />
+      <h2 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 30, color: INK, margin: "10px 0 4px" }}>Para papás</h2>
+      <p style={{ color: MUTED, fontSize: 14 }}>Grown-ups only. Press and hold the circle for 3 seconds.</p>
+      <button onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()} data-testid="gate-hold" aria-label="Hold to enter"
+        style={{ marginTop: 24, width: 130, height: 130, borderRadius: "50%", border: 0, background: "transparent", position: "relative", cursor: "pointer", touchAction: "none", userSelect: "none" }}>
+        <svg width="130" height="130" viewBox="0 0 120 120" style={{ position: "absolute", inset: 0 }}><circle cx="60" cy="60" r="52" fill="#fff" stroke="#EADFCF" strokeWidth="8" /><circle cx="60" cy="60" r="52" fill="none" stroke="#1F3A5F" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} transform="rotate(-90 60 60)" /></svg>
+        <span style={{ position: "relative", font: `700 12px ${F_MONO}`, letterSpacing: ".1em", color: "#1F3A5F" }}>MANTÉN</span>
+      </button>
+    </div>
+  );
+}
+function Bar({ label, value, color, testid }) {
+  return (
+    <div style={{ marginBottom: 8 }} data-bar={testid}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, color: INK }}><span>{label}</span><span style={{ fontFamily: F_MONO, color: MUTED }}>{value}</span></div>
+      <div style={{ height: 8, background: "#F1E8DB", borderRadius: 6, overflow: "hidden", marginTop: 3 }}><div style={{ height: "100%", width: `${Math.max(3, value)}%`, background: color || scoreColor(value), borderRadius: 6 }} /></div>
+    </div>
+  );
+}
+function Delta({ now, before, unit }) {
+  const d = now - before;
+  return <span style={{ font: `400 11px ${F_MONO}`, color: d > 0 ? "#2E9E5B" : d < 0 ? "#D0453A" : MUTED }}>{d > 0 ? "▲" : d < 0 ? "▼" : "="} {Math.abs(d)}{unit} vs last week</span>;
+}
+function ParentHub({ names, progressMap, placements, onExit, onReview, onStudio, onGoal, startId }) {
+  const [pid, setPid] = useState(startId || "papa");
+  const [srs, setSrs] = useState(null);
+  const [snd, setSnd] = useState({});
+  const [report, setReport] = useState({ state: "idle" });
+  const [voice, setVoice] = useState(VOICE.voice);
+  const [calm, setCalm] = useState(false);
+  const [health, setHealth] = useState(null);
+  const prof = profileOf(pid);
+  const p = progressMap[pid] || defaultProgress;
+  const name = names[pid] || prof.label;
+  useEffect(() => { setSrs(null); setReport({ state: "idle" }); Promise.all([loadSRS(pid), loadSoundStats(pid)]).then(([a, b]) => { setSrs(a); setSnd(b); }); }, [pid]);
+  useEffect(() => { (async () => { try { const r = await window.storage.get("camino3-calm"); setCalm(!!(r && r.value === "1")); } catch (e) {} })(); }, []);
+  const st = srs ? reportStats(prof, p, srs, snd, placements[pid]) : null;
+  const goal = p.dailyGoal || prof.goal;
+  const acc = accFor(pid);
+  const dinnerIdeas = st ? (st.weak.filter((w) => w.es.split(" ").length >= 2).slice(0, 3).length ? st.weak.filter((w) => w.es.split(" ").length >= 2).slice(0, 3) : [dinnerFor(todayStr())]) : [];
+  const askTutor = async () => {
+    setReport({ state: "loading" });
+    try {
+      const log = await loadTutorLog();
+      const learner = buildLearnerProfile(prof, name, p, placements[pid], srs, log);
+      const r = await tutorPost("/report", { learner, stats: st }, 30000);
+      const ok = r && typeof r.headline === "string";
+      if (!ok) throw new Error("bad");
+      if (!aiSafeAll(r.headline, r.wins, r.focus, r.dinner)) throw new Error("blocked");
+      const dinner = (Array.isArray(r.dinner) ? r.dinner : []).filter((d) => d && typeof d.es === "string").slice(0, 3);
+      if (dinner.length) await appendTutorLog(dinner.map((d) => logEntry(pid, d.es, d.en || "", "report")));
+      setReport({ state: "done", r: { headline: r.headline.slice(0, 200), wins: (r.wins || []).slice(0, 3).map(String), focus: (r.focus || []).slice(0, 2).map(String), dinner } });
+    } catch (e) { setReport({ state: "error" }); }
+  };
+  const pickVoice = async (v) => { setVoice(v); VOICE.voice = v; VOICE.urls.clear(); try { await window.storage.set("camino3-voicepick", v); } catch (e) {} speak("Hola, ¿cómo estás?"); };
+  const toggleCalm = async () => { const v = !calm; setCalm(v); document.documentElement.classList.toggle("ec-calm", v); try { await window.storage.set("camino3-calm", v ? "1" : ""); } catch (e) {} };
+  return (
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "22px 18px 50px" }} data-testid="hub">
+      <TopBar onExit={onExit} title="PARA PAPÁS" color="#1F3A5F" />
+      <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+        {PROFILES.map((x) => <button key={x.id} onClick={() => setPid(x.id)} data-hubtab={x.id} style={{ flex: 1, border: `2px solid ${themeOf(x.id).key}`, background: pid === x.id ? themeOf(x.id).key : "#fff", color: INK, borderRadius: 12, padding: "8px 0", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{names[x.id] || x.label}</button>)}
+      </div>
+      {!st ? <div style={{ padding: 30, textAlign: "center", color: MUTED }}>…</div> : (
+        <>
+          <div style={{ ...card, marginBottom: 12 }} data-testid="hub-week" data-minutes={st.minutes} data-lessons={st.lessons}>
+            <div style={monoLbl(acc)}>ESTA SEMANA · {name.toUpperCase()}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div><b style={{ font: `700 26px ${F_NUM}`, color: INK }}>{st.minutes}</b> <span style={{ color: MUTED }}>min</span><br /><Delta now={st.minutes} before={st.minutes_last_week} unit=" min" /></div>
+              <div><b style={{ font: `700 26px ${F_NUM}`, color: INK }}>{st.xp}</b> <span style={{ color: MUTED }}>XP</span><br /><Delta now={st.xp} before={st.xp_last_week} unit="" /></div>
+              <div><b style={{ font: `700 22px ${F_NUM}`, color: INK }}>{st.lessons}</b> <span style={{ color: MUTED, fontSize: 13 }}>lessons</span></div>
+              <div><b style={{ font: `700 22px ${F_NUM}`, color: INK }}>{st.streak}</b> <span style={{ color: MUTED, fontSize: 13 }}>day streak (best {st.best_streak})</span></div>
+              <div><b style={{ font: `700 22px ${F_NUM}`, color: INK }}>{st.words_known}</b> <span style={{ color: MUTED, fontSize: 13 }}>words mastered of {st.words_seen} seen</span></div>
+              <div><b style={{ font: `700 22px ${F_NUM}`, color: INK }}>{st.stories}</b> <span style={{ color: MUTED, fontSize: 13 }}>stories read</span></div>
+            </div>
+          </div>
+          <div style={{ ...card, marginBottom: 12 }} data-testid="hub-skills">
+            <div style={monoLbl(acc)}>HABILIDADES</div>
+            {st.skills.map((s) => <Bar key={s.skill} label={SKILL_NAMES[s.skill]} value={s.score} testid={s.skill} />)}
+            <div style={{ fontSize: 11, color: MUTED }}>Updated after every answer. 50 is where everyone starts; the placement test moves it.</div>
+          </div>
+          <div style={{ ...card, marginBottom: 12 }} data-testid="hub-sounds">
+            <div style={monoLbl(acc)}>SONIDOS</div>
+            {st.sounds.length ? st.sounds.slice(0, 6).map((s) => <Bar key={s.sound} label={`${SOUND_INFO[s.sound].label} · ${SOUND_INFO[s.sound].name}`} value={s.score} testid={"snd-" + s.sound} />)
+              : <p style={{ fontSize: 13, color: MUTED, margin: 0 }}>{speechReady() ? "No graded speaking yet this week." : "Turns on with the voice setup (Part 8 of the guide). Then every time they speak, each sound gets a score."}</p>}
+          </div>
+          <div style={{ ...card, marginBottom: 12 }} data-testid="hub-dinner">
+            <div style={monoLbl(acc)}>PRACTICA EN LA CENA</div>
+            {dinnerIdeas.map((d) => <div key={d.es} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "4px 0" }}><div><div style={{ fontWeight: 700 }}>{d.es}</div><div style={{ fontSize: 12, color: MUTED }}>{d.en}</div></div><AudioBtn text={d.es} /></div>)}
+            {st.weak.length > 0 && <div style={{ fontSize: 12, color: MUTED, marginTop: 6 }}>Weakest right now: {st.weak.map((w) => w.es).join(", ")}</div>}
+          </div>
+          {tutorReady() && (
+            <div style={{ ...card, marginBottom: 12 }}>
+              <div style={monoLbl(acc)}>RESUMEN DEL TUTOR</div>
+              {report.state === "done" ? (
+                <div data-testid="hub-report">
+                  <p style={{ fontWeight: 700, margin: "0 0 6px" }}>{report.r.headline}</p>
+                  {report.r.wins.map((w, k) => <p key={"w" + k} style={{ fontSize: 13, margin: "2px 0" }}>✓ {w}</p>)}
+                  {report.r.focus.map((w, k) => <p key={"f" + k} style={{ fontSize: 13, margin: "2px 0", color: "#8A5A06" }}>→ {w}</p>)}
+                  {report.r.dinner.map((d) => <p key={d.es} style={{ fontSize: 13, margin: "2px 0" }}><b>{d.es}</b> <span style={{ color: MUTED }}>{d.en}</span></p>)}
+                </div>
+              ) : <button onClick={askTutor} disabled={report.state === "loading"} data-testid="hub-report-btn" style={{ border: `2px solid ${acc}`, background: "#fff", color: acc, borderRadius: 12, padding: "8px 14px", fontWeight: 700, cursor: "pointer" }}>{report.state === "loading" ? "Writing…" : report.state === "error" ? "Couldn't reach the tutor. Try again" : `Write ${name}'s weekly note`}</button>}
+            </div>
+          )}
+          <div style={{ ...card, marginBottom: 12 }} data-testid="hub-settings">
+            <div style={monoLbl("#1F3A5F")}>AJUSTES</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{name}'s daily goal</div>
+            <div className="grid grid-cols-4 gap-2" style={{ marginBottom: 12 }}>
+              {GOAL_OPTIONS.map((g) => <button key={g.xp} onClick={() => onGoal(pid, g.xp)} data-hubgoal={g.xp} data-on={goal === g.xp ? "1" : "0"} style={{ border: `2px solid ${goal === g.xp ? acc : "#EADFCF"}`, background: goal === g.xp ? acc + "18" : "#fff", borderRadius: 12, padding: "6px 0", fontWeight: 700, cursor: "pointer" }}>{g.xp}<div style={{ fontSize: 9, color: MUTED }}>{g.label}</div></button>)}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Voice {speechReady() ? "" : <span style={{ fontWeight: 400, color: MUTED }}>(natural voices turn on in Part 8 of the guide)</span>}</div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              {VOICE_CHOICES.map((v) => <button key={v.id} onClick={() => pickVoice(v.id)} data-voice={v.id} disabled={!speechReady()} style={{ flex: 1, border: `2px solid ${voice === v.id ? acc : "#EADFCF"}`, background: "#fff", borderRadius: 12, padding: 8, fontWeight: 700, opacity: speechReady() ? 1 : 0.5, cursor: "pointer" }}>{v.label}</button>)}
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, marginBottom: 12, cursor: "pointer" }}><input type="checkbox" checked={calm} onChange={toggleCalm} data-testid="calm" style={{ width: 20, height: 20 }} /> Less motion on this device (no pop-ups or bouncing)</label>
+            <div className="grid gap-2">
+              <button onClick={onStudio} data-testid="studio-btn" style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 12, padding: 10, fontWeight: 700, cursor: "pointer" }}>Grabar mi voz · Mamá's recordings</button>
+              <button onClick={onReview} style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 12, padding: 10, fontWeight: 700, cursor: "pointer" }}>Revisión de Mamá</button>
+              <button onClick={async () => { const h = await tutorHealth(); setHealth({ ...h, speech: VOICE.ready || (await initVoice()) }); }} data-testid="hub-health-btn" style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 12, padding: 10, fontWeight: 700, cursor: "pointer" }}>Check connections</button>
+              {health && <p data-testid="hub-health" style={{ fontSize: 13, margin: 0, color: health.ok ? "#2E9E5B" : "#D0453A" }}>{health.ok ? `Tutor connected · ${health.model}` : health.why}{" · "}<span style={{ color: health.speech ? "#2E9E5B" : MUTED }}>{health.speech ? "Voices and grading connected" : "Voices and grading not set up"}</span></p>}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Mamá's voice studio ----------
+function studioGroups() {
+  const k5 = [];
+  Object.keys(THEMES).forEach((k) => vocabPool(k, "k5").forEach((w) => { if (w.k5 && k5.length < 40) k5.push(w.es); }));
+  return [
+    { title: "Misiones del día", items: [...new Set(MISSION_BANK.filter((m) => !m.es.includes("{")).map((m) => m.es))].slice(0, 30) },
+    { title: "Palabras de Liam", items: [...new Set(k5)] },
+    { title: "Frases de la cena", items: DINNER_PHRASES.map((d) => d[0]) },
+  ];
+}
+const VOICE_LIMIT = 120;
+function VoiceStudio({ onExit }) {
+  const [index, setIndex] = useState({ ...VOICE.mama });
+  const [rec, setRec] = useState(null); // { es, state: recording|review, url, data }
+  const [custom, setCustom] = useState("");
+  const mrRef = useRef(null);
+  const supported = typeof window !== "undefined" && !!window.MediaRecorder && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const count = Object.keys(index).length;
+  const startRec = async (es) => {
+    stopAudio();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t)) || "";
+      const mr = new window.MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      const chunks = [];
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, { type: mr.mimeType || type || "audio/webm" });
+        const fr = new FileReader();
+        fr.onload = () => setRec({ es, state: "review", data: fr.result });
+        fr.readAsDataURL(blob);
+      };
+      mrRef.current = mr;
+      mr.start();
+      setRec({ es, state: "recording" });
+      setTimeout(() => { try { mr.state === "recording" && mr.stop(); } catch (e) {} }, 6000);
+    } catch (e) { setRec({ es, state: "error" }); }
+  };
+  const stopRec = () => { try { mrRef.current && mrRef.current.state === "recording" && mrRef.current.stop(); } catch (e) {} };
+  const save = async () => {
+    if (!rec || !rec.data) return;
+    if (rec.data.length > 220000) { setRec({ ...rec, state: "toolong" }); return; }
+    const k = voiceKey(rec.es);
+    try { await window.storage.set("camino3-voice-" + k, rec.data); } catch (e) {}
+    VOICE.clips.set(k, rec.data);
+    const next = { ...index, [k]: { es: rec.es, at: todayStr() } };
+    VOICE.mama = next;
+    setIndex(next);
+    try { await window.storage.set("camino3-voices", JSON.stringify(next)); } catch (e) {}
+    setRec(null);
+  };
+  const remove = async (es) => {
+    const k = voiceKey(es);
+    const next = { ...index }; delete next[k];
+    VOICE.mama = next; VOICE.clips.delete(k); setIndex(next);
+    try { await window.storage.delete("camino3-voice-" + k); await window.storage.set("camino3-voices", JSON.stringify(next)); } catch (e) {}
+  };
+  const row = (es) => {
+    const k = voiceKey(es);
+    const has = !!index[k];
+    const active = rec && rec.es === es;
+    return (
+      <div key={es} data-studio={k} data-has={has ? "1" : "0"} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid #F1E8DB" }}>
+        <div style={{ flex: 1, fontWeight: 700, fontSize: 15 }}>{has ? "✓ " : ""}{es}</div>
+        {active && rec.state === "recording" ? <button onClick={stopRec} data-testid="studio-stop" style={{ border: 0, background: RED, color: "#fff", borderRadius: 10, padding: "6px 12px", fontWeight: 700 }}>Parar</button>
+          : active && rec.state === "review" ? (<>
+            <button onClick={() => { const a = audioEl(); a.src = rec.data; a.play().catch(() => {}); }} style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 10, padding: "6px 10px", fontWeight: 700 }}>Escuchar</button>
+            <button onClick={save} data-testid="studio-save" style={{ border: 0, background: "#2E9E5B", color: "#fff", borderRadius: 10, padding: "6px 12px", fontWeight: 700 }}>Guardar</button>
+          </>) : (<>
+            {has && <button onClick={() => speak(es)} aria-label={"Play " + es} style={{ border: "2px solid #EADFCF", background: "#fff", borderRadius: 10, padding: "6px 8px" }}><SpeakerIcon size={14} /></button>}
+            {has && <button onClick={() => remove(es)} style={{ border: 0, background: "transparent", color: MUTED, fontWeight: 700, fontSize: 12 }}>Borrar</button>}
+            <button onClick={() => startRec(es)} disabled={!supported || (!has && count >= VOICE_LIMIT)} data-testid="studio-rec" style={{ border: `2px solid ${RED}`, background: "#fff", color: RED, borderRadius: 10, padding: "6px 10px", fontWeight: 700, display: "inline-flex", gap: 4, alignItems: "center" }}><MicIcon size={13} /> {has ? "Otra vez" : "Grabar"}</button>
+          </>)}
+      </div>
+    );
+  };
+  return (
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "22px 18px 50px" }} data-testid="studio">
+      <TopBar onExit={onExit} title="GRABAR MI VOZ" color="#A8435C" />
+      <h2 style={{ fontFamily: F_SERIF, fontWeight: 400, fontSize: 28, color: INK, margin: "0 0 6px" }}>La voz de Mamá</h2>
+      <p style={{ color: MUTED, fontSize: 14, margin: "0 0 12px" }}>Record a phrase once and the kids hear your voice instead of the computer's, everywhere it appears in the app. Start with Liam's words. {count}/{VOICE_LIMIT} recorded.</p>
+      {!supported && <p style={{ ...card, color: "#8A5A06", fontSize: 13 }}>This browser can't record. Open the app in Safari (iPhone) or Chrome.</p>}
+      {rec && rec.state === "error" && <p style={{ color: RED, fontSize: 13 }}>The mic couldn't start. Allow the microphone and try again.</p>}
+      {rec && rec.state === "toolong" && <p style={{ color: RED, fontSize: 13 }}>That recording is too large. Keep it short and record again.</p>}
+      <div style={{ ...card, marginBottom: 12 }}>
+        <div style={monoLbl("#A8435C")}>CUALQUIER FRASE</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Escribe una frase en español" style={{ flex: 1, border: "2px solid #EADFCF", borderRadius: 10, padding: "8px 10px", fontSize: 16 }} data-testid="studio-custom" />
+        </div>
+        {custom.trim() && row(custom.trim())}
+      </div>
+      {studioGroups().map((g) => (
+        <div key={g.title} style={{ ...card, marginBottom: 12 }}>
+          <div style={monoLbl("#A8435C")}>{g.title.toUpperCase()}</div>
+          {g.items.map(row)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------- hot streak banner ----------
+function HotBanner() {
+  const [show, setShow] = useState(true);
+  useEffect(() => { Sound.run(); const t = setTimeout(() => setShow(false), 1600); return () => clearTimeout(t); }, []);
+  if (!show) return null;
+  return (
+    <div className="ec-pop" data-testid="hot" style={{ position: "fixed", left: 0, right: 0, top: 10, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 40 }}>
+      <div style={{ background: "#fff", color: INK, borderRadius: 16, padding: "6px 16px", fontWeight: 700, boxShadow: "0 10px 30px rgba(0,0,0,.15)" }}>¡En racha! 5 seguidas. Viene un reto.</div>
+    </div>
+  );
+}
+
 
 // ============================================================
 // APP ROOT
 // ============================================================
+const IDLE_MS = 10 * 60 * 1000;
 export default function App() {
   const [profileId, setProfileId] = useState(null);
   const [names, setNames] = useState({});
@@ -3833,6 +5629,20 @@ export default function App() {
   const [protocol, setProtocol] = useState(null);
   const [placements, setPlacements] = useState({});
   const [reviewCount, setReviewCount] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [solo, setSolo] = useState(null);
+  const [soundOn, setSoundOn] = useState(true);
+  const [toast, setToast] = useState(null);
+  const [pickFromHome, setPickFromHome] = useState(false);
+  const [dinner, setDinner] = useState({});
+  const [story, setStory] = useState(null);
+  const actRef = useRef(null);
+  const dinnerBusy = useRef(false);
+  const [, setTick] = useState(0);
+  const busyRef = useRef(false);
+  busyRef.current = !!(activeDay || activeGame);
+  const soloRef = useRef(null);
+  soloRef.current = solo;
 
   useEffect(() => {
     (async () => {
@@ -3843,12 +5653,64 @@ export default function App() {
       const map = {};
       const pl = {};
       for (const p of PROFILES) { map[p.id] = await loadProgress(p.id); pl[p.id] = await loadPlacement(p.id); }
+      let soloId = null;
+      try { const r = await window.storage.get("camino3-solo"); if (r && r.value && PROFILES.some((p) => p.id === r.value)) soloId = r.value; } catch (e) {}
+      let snd = true;
+      try { const r = await window.storage.get("camino3-sound"); if (r && r.value === "off") snd = false; } catch (e) {}
+      Sound.setOn(snd);
+      setSoundOn(snd);
+      setSolo(soloId);
       setProgressMap(map);
       setPlacements(pl);
-      setProfileId(last);
+      setProfileId(soloId || last);
+      setPicking(!soloId);
       setLoaded(true);
     })();
     try { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => getSpanishVoice(); } catch (e) {}
+    initVoice().then(() => setTick((x) => x + 1));
+    loadDinner().then(setDinner);
+    (async () => { try { const r = await window.storage.get("camino3-calm"); if (r && r.value === "1") document.documentElement.classList.add("ec-calm"); } catch (e) {} })();
+  }, []);
+  useEffect(() => { if (!activeGame && !activeDay) loadDinner().then(setDinner); }, [activeGame, activeDay]);
+  // Minutes practiced, for the parents' report: counted while a lesson, mission, story or game is open.
+  useEffect(() => {
+    const NOT_PRACTICE = ["parents", "parents-gate", "studio", "review", "plan", "protocol", "stories"];
+    const practicing = !!activeDay || (activeGame && !NOT_PRACTICE.includes(activeGame));
+    if (practicing && !actRef.current && profileId) actRef.current = { pid: profileId, t0: Date.now(), on: !document.hidden };
+    if (!practicing && actRef.current) {
+      const { pid, t0, on } = actRef.current;
+      actRef.current = null;
+      if (!on) return;
+      const secs = Math.min(1800, Math.round((Date.now() - t0) / 1000));
+      if (secs >= 5) setProgressMap((prev) => {
+        const p = { ...(prev[pid] || defaultProgress) };
+        const t = todayStr();
+        p.timeLog = { ...(p.timeLog || {}), [t]: ((p.timeLog || {})[t] || 0) + secs };
+        const k = Object.keys(p.timeLog).sort(); while (k.length > 70) delete p.timeLog[k.shift()];
+        saveProgress(pid, p);
+        return { ...prev, [pid]: p };
+      });
+    }
+  }, [activeDay, activeGame, profileId]);
+  // Phone locked or app in the background: pause the minutes, resume when it comes back.
+  useEffect(() => {
+    const onVis = () => {
+      const a = actRef.current;
+      if (!a) return;
+      if (document.hidden && a.on) {
+        const secs = Math.min(1800, Math.round((Date.now() - a.t0) / 1000));
+        a.on = false;
+        if (secs >= 5) setProgressMap((prev) => {
+          const p = { ...(prev[a.pid] || defaultProgress) };
+          const t = todayStr();
+          p.timeLog = { ...(p.timeLog || {}), [t]: ((p.timeLog || {})[t] || 0) + secs };
+          saveProgress(a.pid, p);
+          return { ...prev, [a.pid]: p };
+        });
+      } else if (!document.hidden && !a.on) { a.on = true; a.t0 = Date.now(); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
   useEffect(() => {
     (async () => {
@@ -3857,6 +5719,23 @@ export default function App() {
       setProtocol(rolled);
       if (rolled.weekKey !== raw.weekKey) saveProtocol(rolled);
     })();
+  }, []);
+  // Left open past midnight: redraw so today's keyboard and Liam's line score start fresh.
+  useEffect(() => {
+    let day = todayStr();
+    const t = setInterval(() => { const d = todayStr(); if (d !== day) { day = d; setTick((x) => x + 1); } }, 60000);
+    return () => clearInterval(t);
+  }, []);
+  // Shared phone or iPad: after 10 minutes away, ask who is practicing again.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > IDLE_MS && !soloRef.current && !busyRef.current) { setPickFromHome(false); setPicking(true); }
+      hiddenAt = 0;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
   useEffect(() => {
     if (activeGame || activeDay) return;
@@ -3868,6 +5747,7 @@ export default function App() {
   }, [profileId]);
 
   const profile = PROFILES.find((p) => p.id === profileId) || PROFILES[0];
+  CURRENT_PID = profile.id;
   const progress = progressMap[profile.id] || defaultProgress;
   const displayName = names[profile.id] || profile.label;
 
@@ -3887,10 +5767,40 @@ export default function App() {
     setProfileId(pid);
     setActiveDay(null);
     setActiveGame(null);
+    setToast(null);
     try { window.storage.set("camino3-lastprofile", pid); } catch (e) {}
   };
   const rename = (pid, name) => { const n = { ...names, [pid]: name }; setNames(n); saveNames(n); };
-  const startDay = (dnum) => { setActiveDay(buildDay(dnum, profile)); setIsPractice(false); };
+  const pickProfile = (pid, only) => {
+    switchProfile(pid);
+    setPicking(false);
+    const s = only ? pid : null;
+    setSolo(s);
+    try { window.storage.set("camino3-solo", s || ""); } catch (e) {}
+  };
+  const toggleSound = () => {
+    const v = !soundOn;
+    setSoundOn(v);
+    Sound.setOn(v);
+    try { window.storage.set("camino3-sound", v ? "on" : "off"); } catch (e) {}
+    if (v) Sound.chime();
+  };
+  // Toast + sound when today's keyboard fills (or Liam hits his home run), or a week earns a stamp.
+  const noteGains = (before, after, city, quiet) => {
+    const goal = after.dailyGoal || profile.goal;
+    const b = todayXP(before), a = todayXP(after);
+    const filled = a > b && b < goal && a >= goal;
+    const stadium = themeOf(profile.id).kind === "stadium";
+    if (!filled && !city) return;
+    let text;
+    if (city && filled) text = `¡Nuevo sello: ${city}! Y teclado completo.`;
+    else if (city) text = `¡Nuevo sello! ${city}`;
+    else text = stadium ? "¡Llegaste a home! Meta de hoy cumplida." : "¡Bravo! Teclado completo.";
+    setToast({ text, kind: stadium ? "stadium" : "journal", k: Date.now() });
+    if (quiet) return;
+    if (filled) { if (stadium) Sound.cheer(); else Sound.run(); } else Sound.chime();
+  };
+  const startDay = (dnum) => { setActiveDay(buildDay(dnum, adaptProfile(profile, progress))); setIsPractice(false); };
   const startPractice = async () => {
     const rng = mulberry32(Date.now() % 100000);
     const srsMap = await loadSRS(profile.id);
@@ -3912,11 +5822,16 @@ export default function App() {
     setIsPractice(true);
   };
 
-  const updateProgress = (fn) => setProgressMap((prev) => {
-    const p = fn({ ...(prev[profile.id] || defaultProgress) });
-    saveProgress(profile.id, p);
-    return { ...prev, [profile.id]: p };
-  });
+  const updateProgress = (fn) => {
+    const pid = profile.id;
+    setProgressMap((prev) => {
+      const before = prev[pid] || defaultProgress;
+      const p = fn({ ...before });
+      saveProgress(pid, p);
+      Promise.resolve().then(() => noteGains(before, p, null));
+      return { ...prev, [pid]: p };
+    });
+  };
   const finishPlacement = (result) => {
     savePlacement(profile.id, result);
     setPlacements((prev) => ({ ...prev, [profile.id]: result }));
@@ -3947,6 +5862,43 @@ export default function App() {
     setActiveGame(null);
   };
   const setGoal = (xp) => updateProgress((p) => ({ ...p, dailyGoal: xp }));
+  const setGoalFor = (pid, xp) => setProgressMap((prev) => { const p = { ...(prev[pid] || defaultProgress), dailyGoal: xp }; saveProgress(pid, p); return { ...prev, [pid]: p }; });
+  const finishStory = (res) => {
+    updateProgress((p) => {
+      const stories = { ...(p.stories || {}) };
+      if (!res.ai) stories[res.id] = { date: todayStr(), correct: res.correct };
+      p.stories = stories;
+      p.aiStories = (p.aiStories || 0) + (res.ai ? 1 : 0);
+      let m = p.mastery || seedMastery(placements[profile.id]);
+      for (let k = 0; k < (res.total || 0); k++) m = updateMastery(m, "reading", k < res.correct, false);
+      p.mastery = m;
+      return applyActivity(p, res.xp);
+    });
+    setStory(null);
+    setActiveGame("stories");
+  };
+  const toggleDinner = async (pid) => {
+    if (dinnerBusy.current) return;
+    dinnerBusy.current = true;
+    try {
+    const d = await loadDinner();
+    const t = todayStr();
+    const day = { ...(d[t] || {}) };
+    const xpGiven = { ...(day._xp || {}) };
+    const on = !day[pid];
+    if (on) day[pid] = true; else delete day[pid];
+    let award = false;
+    if (on && !xpGiven[pid]) { xpGiven[pid] = true; award = true; }
+    day._xp = xpGiven;
+    d[t] = day;
+    setDinner({ ...d });
+    await saveDinner(d);
+    if (award) {
+      Sound.chime();
+      setProgressMap((prev) => { const p = applyActivity({ ...(prev[pid] || defaultProgress) }, DINNER_XP); saveProgress(pid, p); return { ...prev, [pid]: p }; });
+    }
+    } finally { dinnerBusy.current = false; }
+  };
   const startTutorSession = (d) => {
     setActiveDay({ day: 0, title: d.title, unitTitle: "Tutor", unitColor: "#6D28D9", rule: { title: "", points: [] }, exercises: d.exercises, note: d.note });
     setIsPractice(true);
@@ -3971,13 +5923,42 @@ export default function App() {
     setActiveGame(null);
   };
   const clearCelebrate = () => updateProgress((p) => { delete p.celebrate; return p; });
-  const handleComplete = (xpEarned, srResults) => {
+  const handleComplete = (xpEarned, srResults, extra) => {
+    const pid = profile.id;
     setProgressMap((prev) => {
-      let p = { ...(prev[profile.id] || defaultProgress) };
-      if (!isPractice && activeDay.day > 0 && !p.completed.includes(activeDay.day)) p.completed = [...p.completed, activeDay.day];
-      p = applyActivity(p, xpEarned + (isPractice ? 0 : 20));
-      saveProgress(profile.id, p);
-      return { ...prev, [profile.id]: p };
+    const before = prev[pid] || defaultProgress;
+    let p = { ...before };
+    if (!isPractice && activeDay.day > 0 && !p.completed.includes(activeDay.day)) p.completed = [...p.completed, activeDay.day];
+    p = applyActivity(p, xpEarned + (isPractice ? 0 : 20));
+    if (extra && Array.isArray(extra.events) && extra.events.length) {
+      let m = p.mastery || seedMastery(placements[pid]);
+      extra.events.forEach((e) => { m = updateMastery(m, e.skill, e.ok, e.retry); });
+      p.mastery = m;
+    }
+    if (!isPractice && activeDay.day > 0 && extra && typeof extra.firstTryPct === "number") {
+      p.acc = [...(p.acc || []), extra.firstTryPct].slice(-6);
+      const t = todayStr();
+      p.lessonLog = { ...(p.lessonLog || {}), [t]: ((p.lessonLog || {})[t] || 0) + 1 };
+      const lk = Object.keys(p.lessonLog).sort(); while (lk.length > 70) delete p.lessonLog[lk.shift()];
+    }
+    if (profile.level === "k5" && extra && extra.runs > 0) {
+      const t = todayStr();
+      p.runs = (p.runs || 0) + extra.runs;
+      p.runlog = { ...(p.runlog || {}), [t]: ((p.runlog || {})[t] || 0) + extra.runs };
+      const rk = Object.keys(p.runlog).sort();
+      while (rk.length > 21) delete p.runlog[rk.shift()];
+    }
+    let city = null;
+    if (!isPractice && activeDay.day > 0 && profile.level !== "k5" && !(before.completed || []).includes(activeDay.day)) {
+      const w = Math.floor((activeDay.day - 1) / 5);
+      if (stampsFor(p).some((s) => s.w === w) && !(p.stampDates || {})[w]) {
+        p.stampDates = { ...(p.stampDates || {}), [w]: todayStr() };
+        city = WEEK_CITIES[w % WEEK_CITIES.length];
+      }
+    }
+    saveProgress(pid, p);
+    Promise.resolve().then(() => noteGains(before, p, city, true));
+    return { ...prev, [pid]: p };
     });
     if (srResults && srResults.length) {
       (async () => {
@@ -3990,13 +5971,16 @@ export default function App() {
   };
 
   if (!loaded) {
-    return <div className="min-h-screen bg-slate-900 flex items-center justify-center"><div className="text-slate-500 font-extrabold">Cargando el camino…</div></div>;
+    return <div style={{ minHeight: "100vh", background: "#FFFAF3", display: "flex", alignItems: "center", justifyContent: "center", color: "#6B6455", fontWeight: 700, fontFamily: "system-ui, sans-serif" }}>Cargando el camino…</div>;
   }
 
+  const cardIndex = activeDay && !isPractice && activeDay.day > 0 && !(progress.completed || []).includes(activeDay.day) ? (progress.completed || []).length : null;
   return (
-    <div className="min-h-screen bg-slate-900" style={{ fontFamily: "'Nunito', 'Segoe UI', system-ui, sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap');`}</style>
-      {activeGame === "robo" ? (
+    <div className={`ec ec-${profile.id} min-h-screen`} style={{ background: "#FFFAF3", fontFamily: "'Work Sans', system-ui, sans-serif", "--acc": themeOf(profile.id).acc }}>
+      <style>{EC_CSS + THEME_CSS}</style>
+      {picking ? (
+        <Picker names={names} lastId={profileId} solo={solo} onPick={pickProfile} onBack={pickFromHome ? () => setPicking(false) : null} />
+      ) : activeGame === "robo" ? (
         <RoboRescate profile={profile} names={names} progress={progress} protocol={protocol} onExit={() => setActiveGame(null)} />
       ) : activeGame === "tour" ? (
         <WorldTour profile={profile} names={names} progress={progress} protocol={protocol} onExit={() => setActiveGame(null)} />
@@ -4010,21 +5994,34 @@ export default function App() {
         <TutorLoader key={profile.id} profile={profile} name={displayName} progress={progress} placement={placements[profile.id]} onReady={startTutorSession} onExit={() => setActiveGame(null)} />
       ) : activeGame === "conversa" ? (
         <Conversa key={profile.id} profile={profile} name={displayName} progress={progress} placement={placements[profile.id]} onDone={finishConversa} onExit={() => setActiveGame(null)} />
+      ) : activeGame === "stories" ? (
+        <StoryList profile={profile} name={displayName} progress={progress} onOpen={(s) => { setStory(s); setActiveGame("story"); }} onExit={() => setActiveGame(null)} />
+      ) : activeGame === "story" && story ? (
+        <StoryReader key={story.id} story={story} profile={profile} onDone={finishStory} onExit={() => { setStory(null); setActiveGame("stories"); }} />
+      ) : activeGame === "sounds" ? (
+        <SoundCoach profile={profile} name={displayName} onExit={() => setActiveGame(null)} onXP={(x) => updateProgress((p) => applyActivity(p, x))} />
+      ) : activeGame === "parents-gate" ? (
+        <ParentGate onPass={() => setActiveGame("parents")} onExit={() => setActiveGame(null)} />
+      ) : activeGame === "parents" ? (
+        <ParentHub names={names} progressMap={progressMap} placements={placements} startId={profile.id} onExit={() => setActiveGame(null)} onReview={() => setActiveGame("review")} onStudio={() => setActiveGame("studio")} onGoal={setGoalFor} />
+      ) : activeGame === "studio" ? (
+        <VoiceStudio onExit={() => setActiveGame("parents")} />
       ) : activeGame === "review" ? (
         <MamaReview names={names} onExit={() => setActiveGame(null)} />
       ) : activeGame === "protocol" ? (
         protocol ? <FamilyProtocol protocol={protocol} onSign={signProtocol} onExit={() => setActiveGame(null)} />
         : <div className="min-h-screen flex items-center justify-center text-slate-500 font-extrabold">🏡 …</div>
       ) : activeDay ? (
-        <Lesson dayData={activeDay} profile={profile} isPractice={isPractice}
+        <Lesson dayData={activeDay} profile={profile} isPractice={isPractice} cardIndex={cardIndex}
           onExit={() => { setActiveDay(null); setIsPractice(false); }} onComplete={handleComplete} />
       ) : (
         <Home profile={profile} names={names} progress={progress} progressMap={progressMap} allProfiles={PROFILES} placement={placements[profile.id]}
-          onSwitch={switchProfile} onRename={rename} onStartDay={startDay} onPractice={startPractice} onArcade={setActiveGame} srsCount={srsCount} protocol={protocol} onProtocol={() => setActiveGame("protocol")}
+          onSwitch={() => { setPickFromHome(true); setPicking(true); }} onStories={() => setActiveGame("stories")} onSounds={() => setActiveGame("sounds")} onParents={() => setActiveGame("parents-gate")} dinner={dinner} onDinner={toggleDinner} onRename={rename} soundOn={soundOn} onSound={toggleSound} onStartDay={startDay} onPractice={startPractice} onArcade={setActiveGame} srsCount={srsCount} protocol={protocol} onProtocol={() => setActiveGame("protocol")}
           onPlacement={() => setActiveGame("placement")} onPlan={() => setActiveGame("plan")} onMission={() => setActiveGame("mission")}
           onTutor={() => setActiveGame("tutor")} onConversa={() => setActiveGame("conversa")} onReview={() => setActiveGame("review")} reviewCount={reviewCount} />
       )}
-      {!activeDay && !activeGame && progress.celebrate && <StreakCelebration data={progress.celebrate} name={displayName} onClose={clearCelebrate} />}
+      {!picking && !activeDay && !activeGame && progress.celebrate && <StreakCelebration data={progress.celebrate} name={displayName} onClose={clearCelebrate} />}
+      {!picking && <GoalToast toast={toast} onDone={() => setToast(null)} />}
     </div>
   );
 }

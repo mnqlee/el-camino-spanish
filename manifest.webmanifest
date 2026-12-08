@@ -1,0 +1,11 @@
+{
+  "name": "El Camino",
+  "short_name": "El Camino",
+  "description": "Spanish for the family",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFAF3",
+  "theme_color": "#FFFAF3",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }]
+}

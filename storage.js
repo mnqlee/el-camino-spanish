@@ -10,8 +10,9 @@
       the app keeps working from the cache instead of starting over.
    2. Every write is timestamped. When a device comes back online,
       whichever copy is newer wins, so offline practice is not lost.
-   3. "Which profile was I on" stays on each device, so Liam opening
-      his tablet never switches Milani's phone to Liam.
+   3. "Which profile was I on", "only I use this device" and the
+      sound on/off switch stay on each device, so Liam opening his
+      tablet never switches Milani's phone to Liam.
    4. If firebase-config.js is not filled in yet, the app still works,
       saving on this device only, and shows a small notice.
    ============================================================ */
@@ -19,7 +20,7 @@
   var cfg = window.FIREBASE_CONFIG || {};
   var url = (cfg.databaseURL || "").replace(/\/$/, "");
   var configured = /^https:\/\/.+/.test(url) && url.indexOf("YOUR-PROJECT") === -1;
-  var DEVICE_ONLY = { "camino3-lastprofile": true };
+  var DEVICE_ONLY = { "camino3-lastprofile": true, "camino3-solo": true, "camino3-sound": true, "camino3-calm": true };
   var CACHE = "camino-cache:";
 
   function safeKey(k) { return String(k).replace(/[.#$\[\]\/]/g, "_"); }
@@ -27,7 +28,10 @@
   function readCache(k) {
     try { var raw = localStorage.getItem(CACHE + k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
-  function writeCache(k, rec) { try { localStorage.setItem(CACHE + k, JSON.stringify(rec)); } catch (e) {} }
+  // Mamá's voice clips are big: they stay in Firebase and are not copied to the phone's small storage,
+  // so they can never crowd out offline progress.
+  function noCache(k) { return String(k).indexOf("camino3-voice-") === 0; }
+  function writeCache(k, rec) { if (noCache(k)) return; try { localStorage.setItem(CACHE + k, JSON.stringify(rec)); } catch (e) {} }
 
   var notice = null;
   function showNotice(text) {
@@ -36,7 +40,7 @@
       if (!notice) {
         notice = document.createElement("div");
         notice.setAttribute("role", "status");
-        notice.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#78350f;color:#fde68a;font:700 12px system-ui,sans-serif;padding:8px 12px;border-radius:12px;text-align:center";
+        notice.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#FFE7A8;color:#5A3E06;font:700 12px system-ui,sans-serif;padding:8px 12px;border-radius:12px;text-align:center";
         document.body.appendChild(notice);
       }
       notice.textContent = text;
