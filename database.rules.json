@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "camino": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
